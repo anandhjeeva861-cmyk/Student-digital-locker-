@@ -11,14 +11,14 @@
   <div class="page-header"><h2>Search Students</h2></div>
   <div class="sl-card mb-3">
     <div class="row g-2">
-      <div class="col-md-4"><input id="q" class="form-control" placeholder="Search by name, register, or UMIS…"></div>
-      <div class="col-md-3"><select id="fDept" class="form-select"><option value="">All Departments</option><option>CSE</option><option>ECE</option><option>EEE</option><option>MECH</option><option>CIVIL</option><option>IT</option></select></div>
+      <div class="col-md-4"><input id="q" class="form-control" placeholder="Search by name, register, or student ID…"></div>
+      <div class="col-md-3"><select id="fDept" class="form-select"><option value="">All Departments</option><option>Physics</option><option>Chemistry</option><option>Mathematics</option><option>Computer Science</option><option>Biotechnology</option><option>Zoology</option><option>Botany</option></select></div>
       <div class="col-md-3"><select id="fCls" class="form-select"><option value="">All Classes</option><option>I-A</option><option>I-B</option><option>II-A</option><option>II-B</option><option>III-A</option><option>III-B</option><option>IV-A</option></select></div>
       <div class="col-md-2 d-grid"><button class="btn btn-primary" onclick="renderResults()"><i class="fas fa-search me-1"></i>Search</button></div>
     </div>
   </div>
   <div class="table-responsive sl-card p-0">
-    <table class="table mb-0"><thead><tr><th>Name</th><th>Register</th><th>Dept</th><th>Class</th><th>UMIS</th><th>Status</th><th>Actions</th></tr></thead>
+    <table class="table mb-0"><thead><tr><th>Name</th><th>Register</th><th>Dept</th><th>Class</th><th>Student ID</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody id="tbody"></tbody></table>
   </div>
 </div>
@@ -29,12 +29,12 @@
     const dept = document.getElementById('fDept').value;
     const cls = document.getElementById('fCls').value;
     const rows = getStudents().filter(s=>{
-      return (!q || s.name.toLowerCase().includes(q) || s.reg.toLowerCase().includes(q) || (s.umis||'').toLowerCase().includes(q))
+      return (!q || s.name.toLowerCase().includes(q) || s.reg.toLowerCase().includes(q) || (s.studentId||'').toLowerCase().includes(q))
         && (!dept || s.dept===dept) && (!cls || s.cls===cls);
     });
     document.getElementById('tbody').innerHTML = rows.length ? rows.map(s=>`
       <tr>
-        <td>${s.name}</td><td>${s.reg}</td><td>${s.dept}</td><td>${s.cls||'-'}</td><td>${s.umis||'-'}</td>
+        <td>${s.name}</td><td>${s.reg}</td><td>${s.dept}</td><td>${s.cls||'-'}</td><td>${s.studentId||'-'}</td>
         <td>${s.verified?'<span class="badge-verified">Verified</span>':'<span class="badge-pending">Pending</span>'}</td>
         <td>
           <a class="btn btn-sm btn-outline-primary" href="verify-student.html?id=${s.id}"><i class="fas fa-eye"></i></a>

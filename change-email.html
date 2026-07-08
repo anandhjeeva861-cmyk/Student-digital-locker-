@@ -22,13 +22,21 @@
 <script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script><script src="assets/js/validation.js"></script>
 <script>
   const f = document.getElementById('emForm');
-  f.addEventListener('submit',(e)=>{
+  f.addEventListener('submit', async (e)=>{
     e.preventDefault();
     if(!isEmail(f.next.value)) return slToast('Invalid email','error');
     if(f.next.value !== f.confirm.value) return slToast('Emails do not match','error');
-    const u = JSON.parse(localStorage.getItem('sl_user')||'{}'); u.email = f.next.value;
-    localStorage.setItem('sl_user', JSON.stringify(u));
-    slToast('Email updated','success'); f.reset();
+    try {
+      if(window.firebaseServices?.changeEmail){
+        await window.firebaseServices.changeEmail(f.next.value);
+      } else {
+        const u = JSON.parse(localStorage.getItem('sl_user')||'{}'); u.email = f.next.value;
+        localStorage.setItem('sl_user', JSON.stringify(u));
+      }
+      slToast('Email updated','success'); f.reset();
+    } catch (error) {
+      slToast(error.message || 'Email update failed','error');
+    }
   });
 </script>
 </body></html>

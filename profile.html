@@ -21,7 +21,7 @@
           <div class="col-md-6"><small class="text-muted">Register Number</small><div id="pReg" class="fw-500">—</div></div>
           <div class="col-md-6"><small class="text-muted">Department</small><div id="pDept">CSE</div></div>
           <div class="col-md-6"><small class="text-muted">Class</small><div id="pCls">III-A</div></div>
-          <div class="col-md-6"><small class="text-muted">UMIS Number</small><div id="pUmis">UMIS100001</div></div>
+          <div class="col-md-6"><small class="text-muted">Student ID</small><div id="pStudentId">SL-001</div></div>
           <div class="col-md-6"><small class="text-muted">Email</small><div id="pEmail">—</div></div>
           <div class="col-md-6"><small class="text-muted">Mobile</small><div id="pMob">9000000000</div></div>
         </div>
@@ -36,12 +36,34 @@
 </div>
 <script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script>
 <script>
-  const u = JSON.parse(localStorage.getItem('sl_user')||'{}');
-  const p = JSON.parse(localStorage.getItem('sl_profile')||'{}');
-  document.getElementById('pName').textContent = p.name || u.name || 'Student Name';
-  document.getElementById('pEmail').textContent = p.email || u.email || 'student@college.edu';
-  if(p.reg) pReg.textContent = p.reg; if(p.dept) pDept.textContent = p.dept;
-  if(p.cls) pCls.textContent = p.cls; if(p.umis) pUmis.textContent = p.umis;
-  if(p.mob) pMob.textContent = p.mob;
+  const pName = document.getElementById('pName');
+  const pEmail = document.getElementById('pEmail');
+  const pReg = document.getElementById('pReg');
+  const pDept = document.getElementById('pDept');
+  const pCls = document.getElementById('pCls');
+  const pStudentId = document.getElementById('pStudentId');
+  const pMob = document.getElementById('pMob');
+
+  async function renderProfile(){
+    const u = JSON.parse(localStorage.getItem('sl_user')||'{}');
+    let p = JSON.parse(localStorage.getItem('sl_profile')||'{}');
+    if(window.firebaseServices?.getCurrentUserProfile){
+      try {
+        const profile = await window.firebaseServices.getCurrentUserProfile();
+        if(profile){ p = profile; localStorage.setItem('sl_profile', JSON.stringify(profile)); }
+      } catch (error) {
+        console.warn('Profile sync skipped', error);
+      }
+    }
+    pName.textContent = p.name || u.name || 'Student Name';
+    pEmail.textContent = p.email || u.email || 'student@college.edu';
+    pReg.textContent = p.registerNumber || p.reg || '—';
+    pDept.textContent = p.department || p.dept || '—';
+    pCls.textContent = p.year || p.cls || '—';
+    pStudentId.textContent = p.studentId || '—';
+    pMob.textContent = p.phone || p.mob || '—';
+  }
+
+  window.waitForFirebase(renderProfile);
 </script>
 </body></html>

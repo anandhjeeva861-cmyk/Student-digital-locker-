@@ -14,9 +14,9 @@
       <div class="col-md-6"><label class="form-label">Full Name</label><input name="name" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label">Register Number</label><input name="reg" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label">Department</label>
-        <select name="dept" class="form-select"><option>CSE</option><option>ECE</option><option>EEE</option><option>MECH</option><option>CIVIL</option><option>IT</option></select></div>
+        <select name="dept" class="form-select"><option>Physics</option><option>Chemistry</option><option>Mathematics</option><option>Computer Science</option><option>Biotechnology</option><option>Zoology</option><option>Botany</option></select></div>
       <div class="col-md-6"><label class="form-label">Class</label><input name="cls" class="form-control"></div>
-      <div class="col-md-6"><label class="form-label">UMIS Number</label><input name="umis" class="form-control"></div>
+      <div class="col-md-6"><label class="form-label">Student ID</label><input name="studentId" class="form-control"></div>
       <div class="col-md-6"><label class="form-label">Mobile</label><input name="mob" class="form-control" maxlength="10"></div>
       <div class="col-12"><label class="form-label">Email</label><input name="email" type="email" class="form-control" required></div>
     </div>
@@ -29,20 +29,45 @@
 <script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script><script src="assets/js/validation.js"></script>
 <script>
   const f = document.getElementById('editForm');
-  const p = JSON.parse(localStorage.getItem('sl_profile')||'{}');
-  const u = JSON.parse(localStorage.getItem('sl_user')||'{}');
-  f.name.value = p.name || u.name || '';
-  f.email.value = p.email || u.email || '';
-  ['reg','dept','cls','umis','mob'].forEach(k=>{ if(p[k]) f[k].value = p[k] });
-  f.addEventListener('submit',(e)=>{
+
+  function populateForm(){
+    const p = JSON.parse(localStorage.getItem('sl_profile')||'{}');
+    const u = JSON.parse(localStorage.getItem('sl_user')||'{}');
+    f.name.value = p.name || u.name || '';
+    f.email.value = p.email || u.email || '';
+    ['reg','dept','cls','studentId','mob'].forEach(k=>{ if(p[k] || p.registerNumber || p.department || p.year || p.studentId || p.phone) {
+      const value = p[k] || p.registerNumber || p.department || p.year || p.studentId || p.phone;
+      f[k].value = value;
+    }});
+  }
+
+  populateForm();
+
+  f.addEventListener('submit', async (e)=>{
     e.preventDefault();
     if(!isEmail(f.email.value)) return slToast('Invalid email','error');
     const data = Object.fromEntries(new FormData(f).entries());
-    localStorage.setItem('sl_profile', JSON.stringify(data));
-    const u2 = JSON.parse(localStorage.getItem('sl_user')||'{}'); u2.name = data.name; u2.email = data.email;
-    localStorage.setItem('sl_user', JSON.stringify(u2));
-    slToast('Profile updated','success');
-    setTimeout(()=>location.href='profile.html',600);
+    try {
+      if(window.firebaseServices?.updateProfile){
+        await window.firebaseServices.updateProfile({
+          name: data.name,
+          email: data.email,
+          registerNumber: data.reg,
+          department: data.dept,
+          year: data.cls,
+          studentId: data.studentId,
+          phone: data.mob
+        });
+      } else {
+        localStorage.setItem('sl_profile', JSON.stringify(data));
+      }
+      const u2 = JSON.parse(localStorage.getItem('sl_user')||'{}'); u2.name = data.name; u2.email = data.email;
+      localStorage.setItem('sl_user', JSON.stringify(u2));
+      slToast('Profile updated','success');
+      setTimeout(()=>location.href='profile.html',600);
+    } catch (error) {
+      slToast(error.message || 'Profile update failed','error');
+    }
   });
 </script>
 </body></html>

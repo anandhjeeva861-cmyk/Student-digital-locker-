@@ -1,6 +1,6 @@
-# Student Details Locker (Frontend)
+# Student Digital Locker (Frontend)
 
-A responsive, DigiLocker-inspired student document portal built with pure HTML5, CSS3, Bootstrap 5, Font Awesome and Vanilla JavaScript.
+A premium, responsive student document portal for secure academic records, teacher verification workflows, and modern campus administration built with HTML5, CSS3, Bootstrap 5, Font Awesome and Vanilla JavaScript.
 
 ## Structure
 ```

@@ -20,27 +20,55 @@
     {id:3, title:'New certificate available', desc:'Semester marksheet is now available.', date:'2 days ago', read:true},
   ];
   localStorage.setItem('sl_notifs', JSON.stringify(seed));
+
+  let notifications = [];
+
   function render(){
-    const list = JSON.parse(localStorage.getItem('sl_notifs')||'[]');
-    document.getElementById('notifList').innerHTML = list.map(n=>`
-      <div class="notif-item ${n.read?'read':''}" onclick="toggleRead(${n.id})">
+    document.getElementById('notifList').innerHTML = notifications.map(n=>`
+      <div class="notif-item ${n.read?'read':''}" onclick="toggleRead('${n.id}')">
         <span class="dot"></span>
         <div class="flex-fill"><div class="fw-500">${n.title}</div>
-          <div class="text-muted" style="font-size:.9rem">${n.desc}</div>
-          <div class="meta mt-1">${n.date}</div></div>
+          <div class="text-muted" style="font-size:.9rem">${n.message || n.desc || ''}</div>
+          <div class="meta mt-1">${n.date || new Date(n.createdAt?.seconds ? n.createdAt.seconds * 1000 : n.createdAt || Date.now()).toLocaleDateString()}</div></div>
         <span class="badge ${n.read?'bg-secondary':'bg-primary'}">${n.read?'Read':'New'}</span>
       </div>`).join('');
   }
-  function toggleRead(id){
-    const l = JSON.parse(localStorage.getItem('sl_notifs')||'[]');
-    l.forEach(n=>{ if(n.id===id) n.read = !n.read });
-    localStorage.setItem('sl_notifs', JSON.stringify(l)); render();
+
+  async function refreshNotifications(){
+    const profile = JSON.parse(localStorage.getItem('sl_profile')||'{}');
+    const user = JSON.parse(localStorage.getItem('sl_user')||'{}');
+    const studentId = profile.studentId || user.uid || 'local';
+    if(window.firebaseServices?.getNotifications){
+      try {
+        notifications = await window.firebaseServices.getNotifications(studentId);
+      } catch (error) {
+        notifications = JSON.parse(localStorage.getItem('sl_notifs')||'[]');
+      }
+    } else {
+      notifications = JSON.parse(localStorage.getItem('sl_notifs')||'[]');
+    }
+    render();
   }
-  function markAll(){
-    const l = JSON.parse(localStorage.getItem('sl_notifs')||'[]');
-    l.forEach(n=>n.read=true); localStorage.setItem('sl_notifs', JSON.stringify(l)); render();
+
+  async function toggleRead(id){
+    if(window.firebaseServices?.markNotificationRead){
+      try { await window.firebaseServices.markNotificationRead(id); } catch (error) { console.warn(error); }
+    }
+    notifications = notifications.map(n => n.id === id ? { ...n, read: !n.read } : n);
+    localStorage.setItem('sl_notifs', JSON.stringify(notifications)); render();
+  }
+
+  async function markAll(){
+    if(window.firebaseServices?.markNotificationRead){
+      try {
+        await Promise.all(notifications.map(n => window.firebaseServices.markNotificationRead(n.id)));
+      } catch (error) { console.warn(error); }
+    }
+    notifications = notifications.map(n => ({ ...n, read: true }));
+    localStorage.setItem('sl_notifs', JSON.stringify(notifications)); render();
     slToast('All notifications marked as read','success');
   }
-  render();
+
+  window.waitForFirebase(refreshNotifications);
 </script>
 </body></html>
