@@ -9,45 +9,29 @@
 </head><body>
 <div data-layout="teacher">
   <div class="welcome-hero">
-    <div><h3>Welcome, Prof. <span data-user-name>Teacher</span></h3><p>Coordinate student onboarding, verification, and document review from one professional workspace.</p></div>
-    <a href="add-student.html" class="btn btn-light"><i class="fas fa-user-plus me-2"></i>Add Student</a>
+    <div><h3>Welcome, <span data-user-name>Teacher</span></h3><p>Coordinate student onboarding and document review from one professional workspace.</p></div>
   </div>
   <div class="stat-row">
-    <a href="add-student.html" class="sl-card doc-card text-decoration-none text-reset">
-      <div class="sl-icon-circle"><i class="fas fa-user-plus"></i></div>
-      <h5>Add Student</h5><p class="text-muted">Register a new student</p>
-    </a>
-    <a href="search-student.html" class="sl-card doc-card text-decoration-none text-reset">
-      <div class="sl-icon-circle"><i class="fas fa-search"></i></div>
-      <h5>Search Student</h5><p class="text-muted">Filter and view students</p>
-    </a>
-    <a href="verify-student.html" class="sl-card doc-card text-decoration-none text-reset">
-      <div class="sl-icon-circle"><i class="fas fa-user-check"></i></div>
-      <h5>Verify Student</h5><p class="text-muted">Approve or reject students</p>
-    </a>
-  </div>
-  <div class="dashboard-grid mt-2">
-    <div class="sl-card">
-      <div class="badge-info">Review queue</div>
-      <h4 class="mt-3 mb-3">Pending student approvals</h4>
-      <div class="progress-list">
-        <div class="item"><div class="d-flex justify-content-between"><span>Awaiting verification</span><strong id="pendingCount">0</strong></div><div class="bar"><span style="width: 58%"></span></div></div>
-        <div class="item"><div class="d-flex justify-content-between"><span>Accepted records</span><strong id="verifiedCount">0</strong></div><div class="bar"><span style="width: 82%"></span></div></div>
-      </div>
+    <div class="sl-card doc-card">
+      <div class="sl-icon-circle"><i class="fas fa-user-graduate"></i></div>
+      <h5>Registered Students</h5><p class="text-muted"><span id="totalStudents">0</span> students</p>
     </div>
-    <div class="sl-card">
-      <div class="badge-info">Academic departments</div>
-      <div class="mt-3 d-grid gap-2">
-        <div class="metric-card"><div><h4>Physics</h4><div class="value">4</div></div><div class="sl-icon-circle"><i class="fas fa-atom"></i></div></div>
-        <div class="metric-card"><div><h4>Computer Science</h4><div class="value">7</div></div><div class="sl-icon-circle"><i class="fas fa-laptop-code"></i></div></div>
-      </div>
+    <div class="sl-card doc-card">
+      <div class="sl-icon-circle"><i class="fas fa-file-shield"></i></div>
+      <h5>Student Documents</h5><p class="text-muted"><span id="totalDocuments">0</span> documents</p>
+    </div>
+    <div class="sl-card doc-card">
+      <div class="sl-icon-circle"><i class="fas fa-user-tie"></i></div>
+      <h5>Registered Teachers</h5><p class="text-muted"><span id="totalTeachers">0</span> teachers</p>
     </div>
   </div>
 </div>
-<script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script><script src="assets/js/dashboard.js"></script>
-<script>
-  const students = JSON.parse(localStorage.getItem('sl_students')||'[]');
-  document.getElementById('pendingCount').textContent = students.filter(s=>!s.verified).length;
-  document.getElementById('verifiedCount').textContent = students.filter(s=>s.verified).length;
-</script>
+<script type="module" src="assets/js/firebase-config.generated.js"></script>
+<script type="module" src="assets/js/constants.js"></script>
+<script type="module" src="assets/js/firebase-config.js"></script>
+<script type="module" src="assets/js/firebase-init.js"></script>
+<script type="module" src="assets/js/firebase-services.js"></script>
+<script type="module" src="assets/js/wait-for-firebase.js"></script>
+<script type="module" src="assets/js/auth-guard.js"></script>
+<script type="module" src="assets/js/app.js"></script><script type="module" src="assets/js/layout.js"></script><script type="module" src="assets/js/dashboard.js"></script>
 </body></html>

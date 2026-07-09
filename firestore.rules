@@ -4,42 +4,105 @@ service cloud.firestore {
 
     // Students can only read and write to their own user document
     match /users/{userId} {
-      allow read, write: if request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && isTeacher();
+      allow create: if request.auth != null
+        && (request.auth.uid == userId || isTeacher())
+        && validDepartment(request.resource.data.department);
+      allow update: if request.auth != null
+        && (request.auth.uid == userId || isTeacher())
+        && validDepartment(request.resource.data.department)
+        && request.resource.data.role == resource.data.role
+        && (request.resource.data.email == resource.data.email || request.auth.uid == userId)
+        && request.resource.data.registerNumber == resource.data.registerNumber
+        && request.resource.data.studentId == resource.data.studentId;
+      allow delete: if request.auth != null && isTeacher();
     }
 
-    // Teachers can only read and write to their own teacher document
+    // Teachers can read faculty records for dashboard counts, but only update their own document
     match /teachers/{teacherId} {
-      allow read, write: if request.auth.uid == teacherId;
+      allow read: if request.auth != null && request.auth.uid == teacherId;
+      allow read: if request.auth != null && isTeacher();
+      allow create: if request.auth != null
+        && request.auth.uid == teacherId
+        && validDepartment(request.resource.data.department);
+      allow update: if request.auth != null
+        && request.auth.uid == teacherId
+        && validDepartment(request.resource.data.department)
+        && request.resource.data.role == resource.data.role
+        && (request.resource.data.email == resource.data.email || request.auth.uid == teacherId)
+        && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if false;
+    }
+
+    match /teacherIds/{teacherId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && !exists(/databases/$(database)/documents/teacherIds/$(teacherId))
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
     }
 
     // Function to check if the user is a teacher
     function isTeacher() {
-      return exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+      return request.auth != null && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+
+    function validDepartment(department) {
+      return department in [
+        'B.Sc Computer Science (BSC CS)',
+        'Artificial Intelligence & Machine Learning (AI & ML)',
+        'B.Com',
+        'MBA',
+        'Information Technology (IT)',
+        'Computer Science & Data Analytics (CSDA)',
+        'Catering Science & Hotel Management (CS & HM)',
+        'BBA',
+        'B.Com Professional Accounting (BCOM PA)',
+        'B.Com Information Technology (BCOM IT)'
+      ];
+    }
+
+    function ownsExistingStudentDoc() {
+      return request.auth != null && resource.data.studentUid == request.auth.uid;
+    }
+
+    function ownsNewStudentDoc() {
+      return request.auth != null && request.resource.data.studentUid == request.auth.uid;
     }
 
     // Rules for student-specific collections
     match /onlineCertificates/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+      allow read, delete: if ownsExistingStudentDoc() || isTeacher();
+      allow create: if ownsNewStudentDoc() || isTeacher();
+      allow update: if (ownsExistingStudentDoc() && ownsNewStudentDoc()) || isTeacher();
     }
 
     match /offlineCertificates/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+      allow read, delete: if ownsExistingStudentDoc() || isTeacher();
+      allow create: if ownsNewStudentDoc() || isTeacher();
+      allow update: if (ownsExistingStudentDoc() && ownsNewStudentDoc()) || isTeacher();
     }
 
     match /academicCertificates/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+      allow read, delete: if ownsExistingStudentDoc() || isTeacher();
+      allow create: if ownsNewStudentDoc() || isTeacher();
+      allow update: if (ownsExistingStudentDoc() && ownsNewStudentDoc()) || isTeacher();
     }
 
-    match /personalCertificates/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
-    }
-
-    match /notifications/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    match /personalDocuments/{docId} {
+      allow read, delete: if ownsExistingStudentDoc() || isTeacher();
+      allow create: if ownsNewStudentDoc() || isTeacher();
+      allow update: if (ownsExistingStudentDoc() && ownsNewStudentDoc()) || isTeacher();
     }
 
     match /activityLogs/{docId} {
-      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+      allow read, delete: if ownsExistingStudentDoc() || isTeacher();
+      allow create: if ownsNewStudentDoc() || isTeacher();
+      allow update: if (ownsExistingStudentDoc() && ownsNewStudentDoc()) || isTeacher();
     }
   }
 }

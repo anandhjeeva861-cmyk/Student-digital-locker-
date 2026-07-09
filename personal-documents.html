@@ -1,31 +1,203 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Personal Documents - Student Locker</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-<link href="assets/css/style.css" rel="stylesheet"><link href="assets/css/dashboard.css" rel="stylesheet">
-</head><body>
-<div data-layout="student">
-  <div class="page-header"><div><h2>Personal Documents</h2><p>Identity and verification documents</p></div>
-    <a href="upload-document.html?cat=personal" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Add Document</a></div>
-  <div id="docGrid" class="stat-row"></div>
-</div>
-<div class="modal fade" id="previewModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
-  <div class="modal-header"><h5 class="modal-title" id="previewTitle">Preview</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
-  <div class="modal-body" id="previewBody"></div>
-</div></div></div>
-<script type="module" src="assets/js/auth-guard.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script><script src="assets/js/dashboard.js"></script><script src="assets/js/doc-page.js"></script>
-<script>
-  renderDocPage('personal',[
-    {title:'Aadhaar', icon:'fa-id-card'},
-    {title:'PAN', icon:'fa-id-badge'},
-    {title:'Passport', icon:'fa-passport'},
-    {title:'Driving License', icon:'fa-car'},
-    {title:'Community Certificate', icon:'fa-users'},
-  ]);
-</script>
-</body></html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Personal Documents - Student Locker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="assets/css/style.css" rel="stylesheet">
+    <link href="assets/css/dashboard.css" rel="stylesheet">
+</head>
+<body>
+    <div data-layout="student">
+        <div class="page-header">
+            <div>
+                <h2>Personal Documents</h2>
+                <p>Identity and verification documents</p>
+            </div>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal"><i class="fas fa-plus me-1"></i>Add Document</button>
+        </div>
+
+        <h5 class="mb-3">Uploaded Documents (<span id="doc-count">0</span>)</h5>
+        <div id="doc-list" class="row g-3"></div>
+    </div>
+
+    <!-- Upload Modal -->
+    <div class="modal fade" id="uploadModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Upload Personal Document</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="uploadForm">
+                        <div class="mb-3"><label class="form-label">Document Title</label><input type="text" name="title" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">Description</label><textarea name="description" class="form-control"></textarea></div>
+                        <div class="mb-3"><label class="form-label">File</label><input type="file" name="file" class="form-control" required></div>
+                        <button class="btn btn-primary w-100" type="submit">Upload</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="modal fade" id="previewModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="previewTitle">Preview</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="previewBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="assets/js/firebase-config.generated.js"></script>
+<script type="module" src="assets/js/constants.js"></script>
+    <script type="module" src="assets/js/firebase-config.js"></script>
+    <script type="module" src="assets/js/firebase-init.js"></script>
+    <script type="module" src="assets/js/firebase-services.js"></script>
+    <script type="module" src="assets/js/wait-for-firebase.js"></script>
+    <script type="module" src="assets/js/auth-guard.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="assets/js/app.js"></script>
+    <script type="module" src="assets/js/layout.js"></script>
+    <script type="module">
+        const category = 'Personal Documents';
+        const docList = document.getElementById('doc-list');
+        const docCount = document.getElementById('doc-count');
+        const uploadForm = document.getElementById('uploadForm');
+        const uploadModal = new bootstrap.Modal(document.getElementById('uploadModal'));
+
+        async function renderDocuments() {
+            const user = await window.firebaseServices.waitForAuthUser();
+            if (!user) return;
+
+            const docs = await window.firebaseServices.getDocuments(user.uid, category);
+            docCount.textContent = docs.length;
+            docList.innerHTML = docs.map(doc => `
+                <div class="col-md-6 col-lg-4">
+                    <div class="sl-card h-100">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <h6 class="mt-2 mb-1">${escapeHtml(doc.title)}</h6>
+                                <div class="text-muted small">${doc.createdAt?.seconds ? new Date(doc.createdAt.seconds * 1000).toLocaleDateString() : '-'}</div>
+                            </div>
+                            <div class="sl-icon-circle"><i class="fas fa-file-alt"></i></div>
+                        </div>
+                        <p class="text-muted small mt-2">${escapeHtml(doc.description || '')}</p>
+                        <div class="mt-auto d-flex gap-2 pt-2">
+                            <button class="btn btn-sm btn-outline-primary" data-preview-doc="${escapeHtml(doc.id)}"><i class="fas fa-eye me-1"></i>View</button>
+                            <a href="${escapeHtml(doc.fileUrl || '')}" download="${escapeHtml(doc.fileName || 'document')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download me-1"></i>Download</a>
+                            <button class="btn btn-sm btn-outline-danger ms-auto" data-delete-doc="${escapeHtml(doc.id)}"><i class="fas fa-trash me-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const user = await window.firebaseServices.waitForAuthUser();
+            if (!user) {
+                slToast('Please sign in before uploading documents.', 'error');
+                return;
+            }
+
+            const title = e.target.title.value;
+            const description = e.target.description.value;
+            const file = e.target.file.files[0];
+
+            if (!file) {
+                slToast('Please select a file', 'error');
+                return;
+            }
+            const fileError = validateDocumentFile(file, { maxSizeBytes: 500 * 1024 });
+            if (fileError) {
+                slToast(fileError, 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const fileUrl = event.target.result;
+                    const profile = await window.firebaseServices.getUserProfile(user.uid, 'student');
+                    if (!profile) throw new Error('Student profile was not found.');
+                    const docData = {
+                        title,
+                        description,
+                        category,
+                        fileName: file.name,
+                        fileType: file.type,
+                        fileUrl,
+                        studentUid: user.uid,
+                        studentName: profile.fullName,
+                        registerNumber: profile.registerNumber,
+                        department: profile.department,
+                    };
+                    await window.firebaseServices.addDocument(docData);
+                    slToast('Document uploaded successfully', 'success');
+                    uploadModal.hide();
+                    e.target.reset();
+                    renderDocuments();
+                } catch (error) {
+                    slToast(error.message, 'error');
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+
+        window.deleteDoc = async (id) => {
+            if (!confirm('Are you sure you want to delete this document?')) return;
+            try {
+                await window.firebaseServices.deleteDocument(id, category);
+                slToast('Document deleted successfully', 'success');
+                renderDocuments();
+            } catch (error) {
+                slToast(error.message, 'error');
+            }
+        };
+
+        docList.addEventListener('click', (event) => {
+            const previewButton = event.target.closest('[data-preview-doc]');
+            const deleteButton = event.target.closest('[data-delete-doc]');
+            if (previewButton) previewDoc(previewButton.getAttribute('data-preview-doc'));
+            if (deleteButton) deleteDoc(deleteButton.getAttribute('data-delete-doc'));
+        });
+
+        window.previewDoc = async (id) => {
+            const user = await window.firebaseServices.waitForAuthUser();
+            if (!user) return;
+            const docs = await window.firebaseServices.getDocuments(user.uid, category);
+            const doc = docs.find(d => d.id === id);
+            if (!doc) return;
+
+            const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+            document.getElementById('previewTitle').textContent = doc.title;
+            const previewBody = document.getElementById('previewBody');
+            previewBody.replaceChildren();
+            
+            if ((doc.fileType || '').startsWith('image/')) {
+                const image = document.createElement('img');
+                image.src = doc.fileUrl;
+                image.className = 'img-fluid rounded';
+                previewBody.appendChild(image);
+            } else {
+                const frame = document.createElement('iframe');
+                frame.src = doc.fileUrl;
+                frame.style.cssText = 'width:100%;height:70vh;border:0';
+                previewBody.appendChild(frame);
+            }
+            modal.show();
+        };
+
+        window.waitForFirebase(renderDocuments);
+    </script>
+</body>
+</html>

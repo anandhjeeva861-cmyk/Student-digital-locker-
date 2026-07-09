@@ -4,29 +4,65 @@ import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com
 import { getAuth } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 
-// TODO: Add your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-// IMPORTANT: Replace these with your actual Firebase project configuration values
+// This script now relies on `firebase-config.js` to be loaded first.
+// It reads the configuration from the global `window` object.
+
+function isPlaceholder(value) {
+  if (typeof value !== 'string') return true;
+  const v = value.trim();
+  return !v || v.startsWith('YOUR_') || v.startsWith('your-');
+}
+
+// Build the config object from global variables.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID",
-  measurementId: "YOUR_MEASUREMENT_ID"
+  apiKey: window.FIREBASE_API_KEY,
+  authDomain: window.FIREBASE_AUTH_DOMAIN,
+  projectId: window.FIREBASE_PROJECT_ID,
+  storageBucket: window.FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: window.FIREBASE_MESSAGING_SENDER_ID,
+  appId: window.FIREBASE_APP_ID,
+  measurementId: window.FIREBASE_MEASUREMENT_ID,
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+let auth = null;
+let db = null;
 
-// Initialize App Check
-const appCheck = initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider('YOUR_RECAPTCHA_V3_SITE_KEY'),
-  isTokenAutoRefreshEnabled: true
-});
+const hasRequiredConfig = ![
+  firebaseConfig.apiKey,
+  firebaseConfig.authDomain,
+  firebaseConfig.projectId,
+  firebaseConfig.appId,
+].some(isPlaceholder);
 
-const auth = getAuth(app);
-const db = getFirestore(app);
 
+if (!hasRequiredConfig) {
+  // Expose nulls so dependent modules can fail gracefully.
+  console.warn('[firebase-init] Firebase config is missing or still using placeholders in `.env`.');
+  window.firebaseInitError = new Error('Firebase configuration is not set. Please add real Firebase credentials to `.env` and restart `npm run dev`.');
+} else {
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+
+  // Initialize App Check (optional)
+  try {
+    const siteKey = window.FIREBASE_APP_CHECK_SITE_KEY;
+    if (!isPlaceholder(siteKey)) {
+      initializeAppCheck(app, {
+        provider: new ReCaptchaV3Provider(siteKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } else {
+      console.info('[firebase-init] App Check site key is not configured. Skipping App Check initialization.');
+    }
+  } catch (e) {
+    console.warn('[firebase-init] App Check initialization failed. Continuing without App Check.', e);
+  }
+
+  // Get Firebase services
+  auth = getAuth(app);
+  db = getFirestore(app);
+}
+
+window.firebaseAuth = auth;
+window.firebaseDb = db;
 export { auth, db };

@@ -26,16 +26,37 @@
       </div></div>
     <div class="auth-links">
       <label><input type="checkbox" class="form-check-input me-1"> Remember me</label>
-      <a href="#" onclick="event.preventDefault();slToast('Reset link sent to your email','success')">Forgot password?</a>
+      <a href="#" onclick="event.preventDefault();handleTeacherForgotPassword()">Forgot password?</a>
     </div>
     <button class="btn btn-primary w-100" type="submit">Login</button>
+    <button class="btn btn-outline-primary w-100 mt-2" type="button" onclick="location.href='teacher-register.html'">Register as Teacher</button>
     <button type="button" class="btn btn-link w-100 mt-1" onclick="location.href='index.html'">← Back to Home</button>
   </form>
 </div></div>
+<script type="module" src="assets/js/firebase-config.generated.js"></script>
+<script type="module" src="assets/js/constants.js"></script>
+<script type="module" src="assets/js/firebase-config.js"></script>
 <script type="module" src="assets/js/firebase-init.js"></script>
 <script type="module" src="assets/js/firebase-services.js"></script>
-<script src="assets/js/app.js"></script>
-<script src="assets/js/validation.js"></script>
-<script src="assets/js/login.js"></script>
-<script>handleLogin('teacherLoginForm','teacher');</script>
+<script type="module" src="assets/js/wait-for-firebase.js"></script>
+<script type="module" src="assets/js/auth-guard.js"></script>
+<script type="module" src="assets/js/app.js"></script>
+<script type="module" src="assets/js/validation.js"></script>
+<script type="module" src="assets/js/login.js"></script>
+<script type="module">
+  window.handleTeacherForgotPassword = async function handleTeacherForgotPassword() {
+    const email = document.getElementById('teacherEmail').value;
+    if (!email) {
+      slToast('Please enter your email address.', 'error');
+      return;
+    }
+    try {
+      await window.firebaseServices.sendPasswordReset(email);
+      slToast('Password reset email sent. Please check your inbox.', 'success');
+    } catch (error) {
+      slToast(error.message, 'error');
+    }
+  };
+  window.handleLogin('teacherLoginForm','teacher');
+</script>
 </body></html>

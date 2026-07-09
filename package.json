@@ -1,0 +1,16 @@
+{
+  "name": "student-digital-locker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/generate-firebase-config.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/generate-firebase-config.mjs",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5173"
+  },
+  "devDependencies": {
+    "vite": "^8.1.4"
+  }
+}

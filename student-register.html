@@ -21,9 +21,8 @@
       <div class="col-md-6"><label class="form-label" for="fullName">Full Name</label><input id="fullName" name="fullName" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label" for="registerNumber">Register Number</label><input id="registerNumber" name="registerNumber" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label" for="department">Department</label>
-        <select id="department" name="department" class="form-select" required>
-          <option value="">Select…</option>
-          <option>Physics</option><option>Chemistry</option><option>Mathematics</option><option>Computer Science</option><option>Biotechnology</option><option>Zoology</option><option>Botany</option>
+        <select id="department" name="department" class="form-select" data-department-select required>
+          <option value="">Select Department</option>
         </select></div>
       <div class="col-md-6"><label class="form-label" for="className">Class</label><input id="className" name="cls" class="form-control" placeholder="e.g. III-A" required></div>
       <div class="col-md-6"><label class="form-label" for="studentId">Student ID</label><input id="studentId" name="studentId" class="form-control" required></div>
@@ -46,10 +45,15 @@
     </div>
   </form>
 </div></div>
+<script type="module" src="assets/js/firebase-config.generated.js"></script>
+<script type="module" src="assets/js/constants.js"></script>
+<script type="module" src="assets/js/firebase-config.js"></script>
 <script type="module" src="assets/js/firebase-init.js"></script>
 <script type="module" src="assets/js/firebase-services.js"></script>
-<script src="assets/js/app.js"></script>
-<script src="assets/js/validation.js"></script>
-<script src="assets/js/login.js"></script>
-<script>handleRegister('registerForm');</script>
+<script type="module" src="assets/js/wait-for-firebase.js"></script>
+<script type="module" src="assets/js/auth-guard.js"></script>
+<script type="module" src="assets/js/app.js"></script>
+<script type="module" src="assets/js/validation.js"></script>
+<script type="module" src="assets/js/login.js"></script>
+<script type="module">window.handleRegister('registerForm');</script>
 </body></html>

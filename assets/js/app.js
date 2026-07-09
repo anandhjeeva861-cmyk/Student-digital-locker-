@@ -9,36 +9,69 @@
   window.slToast = function(message, type='info') {
     const el = document.createElement('div');
     el.className = `toast-item ${type}`;
-    el.innerHTML = `<div class="fw-semibold">${message}</div>`;
+    const messageEl = document.createElement('div');
+    messageEl.className = 'fw-semibold';
+    messageEl.textContent = message;
+    el.appendChild(messageEl);
     toastContainer.appendChild(el);
     setTimeout(()=>{ el.remove(); }, 2800);
+  };
+
+  window.escapeHtml = function(value = '') {
+    return String(value).replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    }[char]));
+  };
+
+  window.isEmail = window.isEmail || function(value = '') {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim());
+  };
+
+  window.validateDocumentFile = function(file, options = {}) {
+    const {
+      maxSizeBytes = 750 * 1024,
+      allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    } = options;
+
+    if (!file) return 'Please select a file.';
+    if (!allowedTypes.includes(file.type)) {
+      return 'Only PDF, JPG, PNG, and WebP files are allowed.';
+    }
+    if (file.size > maxSizeBytes) {
+      return `File size must be ${Math.round(maxSizeBytes / 1024)} KB or smaller.`;
+    }
+    return '';
   };
 
   window.slSetTheme = function(theme){
     document.documentElement.setAttribute('data-theme', theme);
     document.body.setAttribute('data-theme', theme);
     localStorage.setItem('sl_theme', theme);
+    document.querySelectorAll('[data-theme-toggle] button').forEach((btn) => {
+      btn.innerHTML = `<i class="fas fa-${theme === 'dark' ? 'sun' : 'moon'}"></i>`;
+      btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    });
   };
 
   const savedTheme = localStorage.getItem('sl_theme') || 'light';
   window.slSetTheme(savedTheme);
 
-  document.querySelectorAll('[data-theme-toggle]').forEach(btnWrap => {
-    const btn = btnWrap.querySelector('button');
-    if(btn){
-      btn.addEventListener('click', ()=>{
-        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        window.slSetTheme(next);
-        btn.innerHTML = `<i class="fas fa-${next === 'dark' ? 'moon' : 'sun'}"></i>`;
-        window.slToast(`Theme switched to ${next} mode`, 'info');
-      });
-    }
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-theme-toggle] button');
+    if (!button) return;
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    window.slSetTheme(next);
+    window.slToast(`Theme switched to ${next} mode`, 'info');
   });
 
   window.getStudents = function(){
     const seed = [
-      { id: 1, name: 'Asha Kumar', reg: 'STU1001', dept: 'Computer Science', cls: 'III-A', studentId: 'SL-001', email: 'asha@college.edu', verified: true },
-      { id: 2, name: 'Ravi Shankar', reg: 'STU1002', dept: 'Physics', cls: 'II-B', studentId: 'SL-002', email: 'ravi@college.edu', verified: false }
+      { id: 1, uid: 'local-1', name: 'Asha Kumar', fullName: 'Asha Kumar', reg: 'STU1001', registerNumber: 'STU1001', dept: 'B.Sc Computer Science (BSC CS)', department: 'B.Sc Computer Science (BSC CS)', cls: 'III-A', studentId: 'SL-001', email: 'asha@college.edu' },
+      { id: 2, uid: 'local-2', name: 'Ravi Shankar', fullName: 'Ravi Shankar', reg: 'STU1002', registerNumber: 'STU1002', dept: 'Information Technology (IT)', department: 'Information Technology (IT)', cls: 'II-B', studentId: 'SL-002', email: 'ravi@college.edu' }
     ];
     const stored = JSON.parse(localStorage.getItem('sl_students') || 'null');
     return stored || seed;
@@ -80,9 +113,16 @@
     return score;
   };
 
-  const setAuthState = function(role){
+  const setAuthState = function(role, profile = {}){
     localStorage.setItem('sl_authenticated', 'true');
     localStorage.setItem('sl_role', role);
+    localStorage.setItem('sl_user', JSON.stringify({
+      uid: profile.uid || '',
+      name: profile.fullName || profile.name || profile.email?.split('@')[0] || (role === 'teacher' ? 'Teacher' : 'Student'),
+      email: profile.email || '',
+      role
+    }));
+    localStorage.setItem('sl_profile', JSON.stringify(profile));
   };
 
   window.handleLogin = function(formId, role){
@@ -97,7 +137,10 @@
       }
       try {
         if(window.firebaseServices?.loginWithEmailAndPassword){
-          await window.firebaseServices.loginWithEmailAndPassword(data.email, data.password, role === 'teacher' ? 'teacher' : 'student');
+          const loginRole = role === 'teacher' ? 'teacher' : 'student';
+          const user = await window.firebaseServices.loginWithEmailAndPassword(data.email, data.password, loginRole);
+          const profile = await window.firebaseServices.getUserProfile(user.uid, loginRole);
+          setAuthState(loginRole, { uid: user.uid, ...(profile || { email: data.email, role: loginRole }) });
           slToast('Welcome back', 'success');
           window.location.href = role === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
           return;
@@ -105,7 +148,7 @@
         const profile = { name: data.email.split('@')[0], email: data.email, role };
         localStorage.setItem('sl_user', JSON.stringify(profile));
         localStorage.setItem('sl_profile', JSON.stringify(profile));
-        setAuthState(role);
+        setAuthState(role, profile);
         slToast('Welcome back', 'success');
         window.location.href = role === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
       } catch (error) {
@@ -131,15 +174,16 @@
             registerNumber: data.registerNumber,
             department: data.department,
             cls: data.cls,
-            phone: data.mobile,
+            mobile: data.mobile,
             studentId: data.studentId
           });
+          localStorage.setItem('sl_role', 'student');
           slToast('Registration successful. Please wait for verification.', 'success');
-          setTimeout(()=>window.location.href = 'student-dashboard.html', 500);
+          setTimeout(()=>window.location.href = 'index.html', 500);
           return;
         }
         const students = getStudents();
-        students.push({ id: Date.now(), ...data, verified: false });
+        students.push({ id: Date.now(), name: data.fullName, reg: data.registerNumber, dept: data.department, ...data });
         saveStudents(students);
         localStorage.setItem('sl_user', JSON.stringify({ name: data.fullName, email: data.email, role: 'student' }));
         localStorage.setItem('sl_profile', JSON.stringify({ name: data.fullName, email: data.email, reg: data.registerNumber, dept: data.department, cls: data.cls, studentId: data.studentId, mob: data.mobile }));

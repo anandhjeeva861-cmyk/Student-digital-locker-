@@ -8,13 +8,33 @@
     let stats = { totalDocuments: docs.length, onlineCount: 0, offlineCount: 0, academicCount: 0 };
     if(window.firebaseServices?.getDashboardStats){
       try {
-        const profile = JSON.parse(localStorage.getItem('sl_profile') || '{}');
-        const data = await window.firebaseServices.getDashboardStats(profile.studentId || user.uid || '');
+        const authUser = await window.firebaseServices.waitForAuthUser?.();
+        let activeRole = role;
+        if (authUser) {
+          const actualRole = await window.firebaseServices.getUserRole(authUser.uid);
+          activeRole = actualRole || role;
+          const profile = await window.firebaseServices.getUserProfile(authUser.uid, actualRole || role);
+          const fullName = profile?.fullName || (role === 'teacher' ? 'Teacher' : 'Student');
+          document.querySelectorAll('[data-user-name]').forEach(el => { el.textContent = fullName; });
+          document.querySelectorAll('[data-welcome-name]').forEach(el => { el.textContent = fullName; });
+          const topbarWelcome = document.querySelector('[data-topbar-welcome]');
+          if (topbarWelcome) topbarWelcome.textContent = `Welcome, ${fullName}`;
+          localStorage.setItem('sl_user', JSON.stringify({ uid: authUser.uid, name: fullName, email: profile?.email || '', role: actualRole || role }));
+          localStorage.setItem('sl_profile', JSON.stringify({ uid: authUser.uid, ...(profile || {}) }));
+        }
+        const data = activeRole === 'teacher'
+          ? await window.firebaseServices.getTeacherDashboardStats()
+          : await window.firebaseServices.getDashboardStats();
+        // Maintain backward compatibility with both shapes:
+        // 1) Old service: { totalStudents, totalDocuments }
+        // 2) Updated service: { totalStudents, totalDocuments, onlineCount, offlineCount, academicCount }
         stats = {
           totalDocuments: data.totalDocuments || docs.length,
-          onlineCount: data.onlineCount || 0,
-          offlineCount: data.offlineCount || 0,
-          academicCount: data.academicCount || 0
+          onlineCount: data.onlineCount ?? 0,
+          offlineCount: data.offlineCount ?? 0,
+          academicCount: data.academicCount ?? 0,
+          totalStudents: data.totalStudents ?? 0,
+          totalTeachers: data.totalTeachers ?? 0
         };
       } catch (error) {
         console.warn('Dashboard stats fallback', error);
@@ -31,41 +51,15 @@
       el.textContent = `${count} ${count === 1 ? 'document' : 'documents'}`;
     });
 
-    if(document.querySelector('.dashboard-grid')) {
-      const verified = JSON.parse(localStorage.getItem('sl_students') || '[]').filter(s => s.verified).length;
-      document.querySelector('.dashboard-grid').innerHTML = `
-        <div class="sl-card">
-          <div class="d-flex justify-content-between align-items-start mb-3">
-            <div>
-              <div class="badge-info">System snapshot</div>
-              <h4 class="mt-2 mb-0">Your digital records</h4>
-            </div>
-            <div class="sl-icon-circle"><i class="fas fa-chart-line"></i></div>
-          </div>
-          <div class="progress-list">
-            <div class="item">
-              <div class="d-flex justify-content-between"><span>Documents stored</span><strong>${stats.totalDocuments}</strong></div>
-              <div class="bar"><span style="width:${Math.min(100, stats.totalDocuments * 10)}%"></span></div>
-            </div>
-            <div class="item">
-              <div class="d-flex justify-content-between"><span>Verified students</span><strong>${verified}</strong></div>
-              <div class="bar"><span style="width:${Math.min(100, verified * 8)}%"></span></div>
-            </div>
-          </div>
-        </div>
-        <div class="sl-card">
-          <div class="badge-info">Quick insights</div>
-          <div class="metric-card mt-3">
-            <div><h4>Storage</h4><div class="value">${stats.totalDocuments + 4}</div></div>
-            <div class="sl-icon-circle"><i class="fas fa-box-open"></i></div>
-          </div>
-          <div class="metric-card mt-2">
-            <div><h4>Pending reviews</h4><div class="value">${JSON.parse(localStorage.getItem('sl_students') || '[]').filter(s => !s.verified).length}</div></div>
-            <div class="sl-icon-circle"><i class="fas fa-clock"></i></div>
-          </div>
-        </div>
-      `;
-    }
+    const summaryDocs = document.getElementById('summaryDocs');
+    if (summaryDocs) summaryDocs.textContent = stats.totalDocuments || 0;
+    const totalDocuments = document.getElementById('totalDocuments');
+    if (totalDocuments) totalDocuments.textContent = stats.totalDocuments || 0;
+
+    const totalStudents = document.getElementById('totalStudents');
+    if (totalStudents) totalStudents.textContent = stats.totalStudents ?? 0;
+    const totalTeachers = document.getElementById('totalTeachers');
+    if (totalTeachers) totalTeachers.textContent = stats.totalTeachers ?? 0;
   }
 
   window.waitForFirebase(refreshDashboard);

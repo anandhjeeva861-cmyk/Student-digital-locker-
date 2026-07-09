@@ -1,69 +1,225 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Profile - Student Locker</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-<link href="assets/css/style.css" rel="stylesheet"><link href="assets/css/dashboard.css" rel="stylesheet">
-</head><body>
-<div data-layout="student">
-  <div class="page-header"><div><h2>My Profile</h2><p>Your personal information</p></div></div>
-  <div class="sl-card">
-    <div class="row g-4">
-      <div class="col-md-3 text-center">
-        <div class="sl-icon-circle" style="width:120px;height:120px;font-size:3.5rem;margin:0 auto"><i class="fas fa-user"></i></div>
-        <h5 class="mt-3" id="pName">Student Name</h5>
-        <span class="badge-verified"><i class="fas fa-check-circle me-1"></i>Verified</span>
-      </div>
-      <div class="col-md-9">
-        <div class="row g-3">
-          <div class="col-md-6"><small class="text-muted">Register Number</small><div id="pReg" class="fw-500">—</div></div>
-          <div class="col-md-6"><small class="text-muted">Department</small><div id="pDept">CSE</div></div>
-          <div class="col-md-6"><small class="text-muted">Class</small><div id="pCls">III-A</div></div>
-          <div class="col-md-6"><small class="text-muted">Student ID</small><div id="pStudentId">SL-001</div></div>
-          <div class="col-md-6"><small class="text-muted">Email</small><div id="pEmail">—</div></div>
-          <div class="col-md-6"><small class="text-muted">Mobile</small><div id="pMob">9000000000</div></div>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Profile - Student Locker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="assets/css/style.css" rel="stylesheet">
+    <link href="assets/css/dashboard.css" rel="stylesheet">
+</head>
+<body>
+    <div data-layout="student">
+        <div class="page-header">
+            <div>
+                <h2>My Profile</h2>
+                <p>Your personal information and account settings</p>
+            </div>
         </div>
-        <div class="mt-4 d-flex gap-2 flex-wrap">
-          <a href="edit-profile.html" class="btn btn-primary"><i class="fas fa-user-edit me-2"></i>Edit Profile</a>
-          <a href="change-password.html" class="btn btn-outline-primary"><i class="fas fa-lock me-2"></i>Change Password</a>
-          <a href="change-email.html" class="btn btn-outline-primary"><i class="fas fa-envelope me-2"></i>Change Email</a>
+
+        <div class="sl-card">
+            <ul class="nav nav-tabs" id="profileTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="view-profile-tab" data-bs-toggle="tab" data-bs-target="#view-profile" type="button" role="tab">View Profile</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="edit-profile-tab" data-bs-toggle="tab" data-bs-target="#edit-profile" type="button" role="tab">Edit Profile</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="change-password-tab" data-bs-toggle="tab" data-bs-target="#change-password" type="button" role="tab">Change Password</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="change-email-tab" data-bs-toggle="tab" data-bs-target="#change-email" type="button" role="tab">Change Email</button>
+                </li>
+            </ul>
+
+            <div class="tab-content pt-4" id="profileTabsContent">
+                <!-- View Profile Tab -->
+                <div class="tab-pane fade show active" id="view-profile" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-md-3 text-center">
+                            <div class="sl-icon-circle" style="width:120px;height:120px;font-size:3.5rem;margin:0 auto"><i class="fas fa-user"></i></div>
+                            <h5 class="mt-3" id="pName">Student Name</h5>
+                        </div>
+                        <div class="col-md-9">
+                            <div class="row g-3">
+                                <div class="col-md-6"><small class="text-muted">Register Number</small>
+                                    <div id="pReg" class="fw-500">-</div>
+                                </div>
+                                <div class="col-md-6"><small class="text-muted">Department</small>
+                                    <div id="pDept">CSE</div>
+                                </div>
+                                <div class="col-md-6"><small class="text-muted">Class</small>
+                                    <div id="pCls">III-A</div>
+                                </div>
+                                <div class="col-md-6"><small class="text-muted">Student ID</small>
+                                    <div id="pStudentId">SL-001</div>
+                                </div>
+                                <div class="col-md-6"><small class="text-muted">Email</small>
+                                    <div id="pEmail">-</div>
+                                </div>
+                                <div class="col-md-6"><small class="text-muted">Mobile</small>
+                                    <div id="pMob">9000000000</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit Profile Tab -->
+                <div class="tab-pane fade" id="edit-profile" role="tabpanel">
+                    <form id="editProfileForm">
+                        <div class="row g-3">
+                            <div class="col-md-6"><label class="form-label">Full Name</label><input name="fullName" id="editFullName" class="form-control"></div>
+                            <div class="col-md-6"><label class="form-label">Register Number</label><input name="registerNumber" id="editReg" class="form-control" readonly></div>
+                            <div class="col-md-6"><label class="form-label">Department</label><select name="department" id="editDept" class="form-select" data-department-select></select></div>
+                            <div class="col-md-6"><label class="form-label">Class</label><input name="cls" id="editCls" class="form-control"></div>
+                            <div class="col-md-6"><label class="form-label">Student ID</label><input name="studentId" id="editStudentId" class="form-control" readonly></div>
+                            <div class="col-md-6"><label class="form-label">Mobile</label><input name="phone" id="editMob" class="form-control"></div>
+                        </div>
+                        <button class="btn btn-primary mt-4" type="submit">Save Changes</button>
+                    </form>
+                </div>
+
+                <!-- Change Password Tab -->
+                <div class="tab-pane fade" id="change-password" role="tabpanel">
+                    <form id="changePasswordForm">
+                        <div class="row" style="max-width: 400px">
+                            <div class="col-12 mb-3"><label class="form-label">New Password</label><input type="password" name="newPassword" class="form-control" required></div>
+                            <div class="col-12 mb-3"><label class="form-label">Confirm New Password</label><input type="password" name="confirmPassword" class="form-control" required></div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Update Password</button>
+                    </form>
+                </div>
+
+                <!-- Change Email Tab -->
+                <div class="tab-pane fade" id="change-email" role="tabpanel">
+                    <form id="changeEmailForm">
+                        <div class="row" style="max-width: 400px">
+                            <div class="col-12 mb-3"><label class="form-label">New Email</label><input type="email" name="newEmail" class="form-control" required></div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Update Email</button>
+                    </form>
+                </div>
+            </div>
         </div>
-      </div>
     </div>
-  </div>
-</div>
-<script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script>
-<script>
-  const pName = document.getElementById('pName');
-  const pEmail = document.getElementById('pEmail');
-  const pReg = document.getElementById('pReg');
-  const pDept = document.getElementById('pDept');
-  const pCls = document.getElementById('pCls');
-  const pStudentId = document.getElementById('pStudentId');
-  const pMob = document.getElementById('pMob');
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="assets/js/firebase-config.generated.js"></script>
+<script type="module" src="assets/js/constants.js"></script>
+    <script type="module" src="assets/js/firebase-config.js"></script>
+    <script type="module" src="assets/js/firebase-init.js"></script>
+    <script type="module" src="assets/js/firebase-services.js"></script>
+    <script type="module" src="assets/js/wait-for-firebase.js"></script>
+    <script type="module" src="assets/js/auth-guard.js"></script>
+    <script type="module" src="assets/js/app.js"></script>
+    <script type="module" src="assets/js/layout.js"></script>
+    <script type="module">
+        const pName = document.getElementById('pName');
+        const pEmail = document.getElementById('pEmail');
+        const pReg = document.getElementById('pReg');
+        const pDept = document.getElementById('pDept');
+        const pCls = document.getElementById('pCls');
+        const pStudentId = document.getElementById('pStudentId');
+        const pMob = document.getElementById('pMob');
 
-  async function renderProfile(){
-    const u = JSON.parse(localStorage.getItem('sl_user')||'{}');
-    let p = JSON.parse(localStorage.getItem('sl_profile')||'{}');
-    if(window.firebaseServices?.getCurrentUserProfile){
-      try {
-        const profile = await window.firebaseServices.getCurrentUserProfile();
-        if(profile){ p = profile; localStorage.setItem('sl_profile', JSON.stringify(profile)); }
-      } catch (error) {
-        console.warn('Profile sync skipped', error);
-      }
-    }
-    pName.textContent = p.name || u.name || 'Student Name';
-    pEmail.textContent = p.email || u.email || 'student@college.edu';
-    pReg.textContent = p.registerNumber || p.reg || '—';
-    pDept.textContent = p.department || p.dept || '—';
-    pCls.textContent = p.year || p.cls || '—';
-    pStudentId.textContent = p.studentId || '—';
-    pMob.textContent = p.phone || p.mob || '—';
-  }
+        const editFullName = document.getElementById('editFullName');
+        const editReg = document.getElementById('editReg');
+        const editDept = document.getElementById('editDept');
+        const editCls = document.getElementById('editCls');
+        const editStudentId = document.getElementById('editStudentId');
+        const editMob = document.getElementById('editMob');
 
-  window.waitForFirebase(renderProfile);
-</script>
-</body></html>
+        async function renderProfile() {
+            const user = await window.firebaseServices.waitForAuthUser();
+            if (!user) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const role = await window.firebaseServices.getUserRole(user.uid);
+            const profile = await window.firebaseServices.getUserProfile(user.uid, role);
+
+            if (profile) {
+                pName.textContent = profile.fullName || 'Student Name';
+                pEmail.textContent = profile.email || 'student@college.edu';
+                pReg.textContent = profile.registerNumber || '-';
+                pDept.textContent = profile.department || '-';
+                pCls.textContent = profile.cls || '-';
+                pStudentId.textContent = profile.studentId || '-';
+                pMob.textContent = profile.phone || '-';
+
+                editFullName.value = profile.fullName || '';
+                editReg.value = profile.registerNumber || '';
+                editDept.value = profile.department || '';
+                editCls.value = profile.cls || '';
+                editStudentId.value = profile.studentId || '';
+                editMob.value = profile.phone || '';
+            }
+        }
+
+        document.getElementById('editProfileForm').addEventListener('submit', async(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            try {
+                const user = await window.firebaseServices.waitForAuthUser();
+                if (!user) throw new Error('Please sign in again to update your profile.');
+                const role = await window.firebaseServices.getUserRole(user.uid);
+                await window.firebaseServices.updateUserProfile(user.uid, role, data);
+                slToast('Profile updated successfully!', 'success');
+                renderProfile();
+            } catch (error) {
+                slToast(error.message, 'error');
+            }
+        });
+        
+        document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const newPassword = formData.get('newPassword');
+            const confirmPassword = formData.get('confirmPassword');
+
+            if (newPassword !== confirmPassword) {
+                slToast('Passwords do not match!', 'error');
+                return;
+            }
+            if (passwordStrength(newPassword) < 2) {
+                slToast('Use a stronger password', 'error');
+                return;
+            }
+
+            try {
+                await window.firebaseServices.updateUserPassword(newPassword);
+                slToast('Password updated successfully!', 'success');
+                e.target.reset();
+            } catch (error) {
+                slToast(error.message, 'error');
+            }
+        });
+
+        document.getElementById('changeEmailForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const newEmail = formData.get('newEmail');
+            if (!isEmail(newEmail)) {
+                slToast('Please enter a valid email address.', 'error');
+                return;
+            }
+
+            try {
+                await window.firebaseServices.updateUserEmail(newEmail);
+                slToast('Email updated successfully! Please verify your new email.', 'success');
+                renderProfile();
+                 e.target.reset();
+            } catch (error) {
+                slToast(error.message, 'error');
+            }
+        });
+
+        window.waitForFirebase(renderProfile);
+    </script>
+</body>
+</html>

@@ -1,26 +1,51 @@
 import { auth } from './firebase-init.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 
-const publicPages = ['/index.html', '/student-register.html', '/teacher-login.html', '/'];
+const publicPages = ['index.html', 'student-register.html', 'teacher-login.html', 'teacher-register.html', ''];
+const teacherPages = ['teacher-dashboard.html', 'teacher-profile.html', 'add-student.html', 'search-student.html'];
+const studentPages = ['student-dashboard.html', 'profile.html', 'personal-documents.html', 'online-certificates.html', 'offline-certificates.html', 'academic-certificates.html', 'view-document.html'];
 
-const currentPath = window.location.pathname;
+const currentPage = window.location.pathname.split('/').pop() || '';
+const isPublicPage = publicPages.includes(currentPage);
+const requiredRole = teacherPages.includes(currentPage)
+  ? 'teacher'
+  : studentPages.includes(currentPage)
+    ? 'student'
+    : null;
 
-onAuthStateChanged(auth, async (user) => {
-  if (user) {
-    // User is signed in.
-    if (publicPages.includes(currentPath)) {
-      const role = await window.firebaseServices.getUserRole(user.uid);
-      if (role === 'teacher') {
-        window.location.href = '/teacher-dashboard.html';
-      } else {
-        window.location.href = '/student-dashboard.html';
-      }
-    }
-  } else {
-    // User is signed out.
-    if (!publicPages.includes(currentPath)) {
-      // If user is not on a public page, redirect to login
-      window.location.href = '/index.html';
-    }
+if (!auth) {
+  if (!isPublicPage && window.location.protocol !== 'file:') {
+    console.warn('[auth-guard] Firebase is not configured. Auth redirects are disabled for this page load.');
   }
-});
+} else {
+  window.waitForFirebase?.(() => {
+    onAuthStateChanged(auth, async (user) => {
+      try {
+        if (user) {
+          const role = await window.firebaseServices.getUserRole(user.uid);
+          if (!role) {
+            await window.firebaseServices.logout();
+            if (!isPublicPage) window.location.href = 'index.html';
+            return;
+          }
+          if (isPublicPage) {
+            window.location.href = role === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
+            return;
+          }
+          if (requiredRole && role !== requiredRole) {
+            window.location.href = role === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
+          }
+        } else if (!isPublicPage) {
+          window.location.href = 'index.html';
+        }
+      } catch (error) {
+        console.error('[auth-guard] Auth check failed.', error);
+        if (!isPublicPage) {
+          await window.firebaseServices?.logout?.().catch(() => {});
+          window.location.href = 'index.html';
+          return;
+        }
+      }
+    });
+  });
+}
