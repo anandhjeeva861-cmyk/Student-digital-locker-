@@ -1,11 +1,9 @@
-import { auth, db, storage } from './firebase-init.js';
+import { auth, db } from './firebase-init.js';
 import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateEmail, updatePassword, deleteUser, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-storage.js";
 
 const VALID_DEPARTMENTS = window.SL_DEPARTMENTS || [];
-const VALID_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const VALID_YEARS = window.SL_YEARS || ['I', 'II', 'III'];
 
 const getCollectionName = (category) => {
   switch (category) {
@@ -36,26 +34,11 @@ const validatePassword = (password = '') => {
   }
 };
 
-const sanitizeFileName = (fileName = 'document') => {
-  return fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'document';
-};
-
-const getStoragePath = (uid, collectionName, fileName) => {
-  return `documents/${uid}/${collectionName}/${Date.now()}-${sanitizeFileName(fileName)}`;
-};
-
 const firebaseServices = {
   _assertReady: () => {
     if (!auth || !db) {
       const err = window.firebaseInitError || new Error('Firebase is not initialized. Missing/placeholder config.');
       throw err;
-    }
-  },
-
-  _assertStorageReady: () => {
-    firebaseServices._assertReady();
-    if (!storage) {
-      throw new Error('Firebase Storage is not initialized. Check the Firebase storageBucket setting.');
     }
   },
 
@@ -65,15 +48,24 @@ const firebaseServices = {
     }
   },
 
+  _assertYear: (year) => {
+    if (!VALID_YEARS.includes(year)) throw new Error('Please select a valid year.');
+  },
+
   registerStudent: async (studentData) => {
     firebaseServices._assertReady();
-    const { email, password, fullName, department, cls, mobile } = studentData;
+    const { email, password, fullName, department, year, mobile } = studentData;
+    const registerNumber = studentData.registerNumber?.trim();
     firebaseServices._assertDepartment(department);
+    firebaseServices._assertYear(year);
     if (!isEmail(email)) throw new Error('Please enter a valid email address.');
     validatePassword(password);
-    if (!email || !password || !fullName || !department || !cls || !mobile) {
+    if (!email || !password || !fullName || !department || !year || !mobile || !registerNumber) {
       throw new Error('Please complete all required student registration fields.');
     }
+    const duplicateRegisterQuery = query(collection(db, "users"), where("registerNumber", "==", registerNumber));
+    const registerSnapshot = await getDocs(duplicateRegisterQuery);
+    if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
     let userCredential;
     try {
       userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -90,11 +82,11 @@ const firebaseServices = {
       await setDoc(doc(db, "users", user.uid), {
         uid: user.uid,
         fullName: fullName.trim(),
-        registerNumber: generatedStudentId,
+        registerNumber,
         email: email.trim(),
         phone: mobile.trim(),
         department: department,
-        cls: cls.trim(),
+        year,
         studentId: generatedStudentId,
         role: 'student',
         createdAt: serverTimestamp(),
@@ -220,55 +212,6 @@ const firebaseServices = {
     await updatePassword(user, newPassword);
   },
 
-  uploadDocument: async ({ file, title, description = '', category }) => {
-    firebaseServices._assertStorageReady();
-    const user = auth.currentUser;
-    if (!user) throw new Error('Please sign in before uploading documents.');
-    if (!title?.trim()) throw new Error('Please enter a document title.');
-    if (!file) throw new Error('Please select a file.');
-    if (!VALID_FILE_TYPES.includes(file.type)) {
-      throw new Error('Only PDF, JPG, JPEG, and PNG files are allowed.');
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      throw new Error('File size must be 5 MB or smaller.');
-    }
-
-    const collectionName = getCollectionName(category);
-    const profile = await firebaseServices.getUserProfile(user.uid, 'student');
-    if (!profile) throw new Error('Student profile was not found.');
-
-    const storagePath = getStoragePath(user.uid, collectionName, file.name);
-    const fileRef = ref(storage, storagePath);
-    await uploadBytes(fileRef, file, {
-      contentType: file.type,
-      customMetadata: {
-        studentUid: user.uid,
-        category,
-      },
-    });
-    const fileUrl = await getDownloadURL(fileRef);
-
-    const refDoc = await addDoc(collection(db, collectionName), {
-      title: title.trim(),
-      description: description?.trim() || '',
-      category,
-      fileName: file.name,
-      fileType: file.type,
-      fileSize: file.size,
-      fileSizeLabel: window.formatFileSize ? window.formatFileSize(file.size) : `${file.size} B`,
-      fileUrl,
-      storagePath,
-      studentUid: user.uid,
-      studentName: profile.fullName || '',
-      registerNumber: profile.registerNumber || '',
-      department: profile.department || '',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    return refDoc.id;
-  },
-
   addDocument: async (docData) => {
     firebaseServices._assertReady();
     if (!docData.studentUid) throw new Error('Please sign in before uploading documents.');
@@ -301,15 +244,7 @@ const firebaseServices = {
   deleteDocument: async (docId, category) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
-    const docRef = doc(db, collectionName, docId);
-    const snapshot = await getDoc(docRef);
-    if (snapshot.exists()) {
-      const data = snapshot.data();
-      if (data.storagePath && storage) {
-        await deleteObject(ref(storage, data.storagePath)).catch(() => {});
-      }
-    }
-    await deleteDoc(docRef);
+    await deleteDoc(doc(db, collectionName, docId));
   },
 
   searchStudents: async (searchParams) => {
@@ -318,7 +253,7 @@ const firebaseServices = {
     if (searchParams.registerNumber) q = query(q, where("registerNumber", "==", searchParams.registerNumber));
     if (searchParams.name) q = query(q, where("fullName", ">=", searchParams.name), where("fullName", "<=", searchParams.name + '\uf8ff'));
     if (searchParams.department) q = query(q, where("department", "==", searchParams.department));
-    if (searchParams.cls) q = query(q, where("cls", "==", searchParams.cls));
+    if (searchParams.year) q = query(q, where("year", "==", searchParams.year));
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
@@ -338,6 +273,7 @@ const firebaseServices = {
   addStudentProfile: async (studentData) => {
     firebaseServices._assertReady();
     firebaseServices._assertDepartment(studentData.department);
+    firebaseServices._assertYear(studentData.year);
     const registerNumber = studentData.registerNumber?.trim();
     const studentId = studentData.studentId?.trim();
     if (!registerNumber) throw new Error('Please enter a register number.');
@@ -353,8 +289,9 @@ const firebaseServices = {
       fullName: studentData.fullName?.trim() || '',
       registerNumber,
       email: studentData.email?.trim() || '',
+      phone: studentData.phone?.trim() || studentData.mobile?.trim() || '',
       department: studentData.department,
-      cls: studentData.cls || '',
+      year: studentData.year,
       studentId: studentId || '',
       role: 'student',
       createdBy: auth.currentUser?.uid || null,
@@ -375,6 +312,32 @@ const firebaseServices = {
       allDocuments[collectionName] = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     }
     return allDocuments;
+  },
+
+  getStudentDocuments: async (uid) => {
+    firebaseServices._assertReady();
+    const categories = ['Online Certificates', 'Offline Certificates', 'Academic Certificates', 'Personal Documents'];
+    const allDocuments = [];
+    for (const category of categories) {
+      const collectionName = getCollectionName(category);
+      const q = query(collection(db, collectionName), where("studentUid", "==", uid));
+      const querySnapshot = await getDocs(q);
+      querySnapshot.docs.forEach((documentSnapshot) => {
+        allDocuments.push({ id: documentSnapshot.id, collectionName, category, ...documentSnapshot.data() });
+      });
+    }
+    return allDocuments;
+  },
+
+  deleteStudent: async (studentId) => {
+    firebaseServices._assertReady();
+    const student = await firebaseServices.getStudentById(studentId);
+    const uid = student?.uid || studentId;
+    const documents = await firebaseServices.getStudentDocuments(uid);
+    for (const documentRecord of documents) {
+      await deleteDoc(doc(db, documentRecord.collectionName, documentRecord.id));
+    }
+    await deleteDoc(doc(db, "users", studentId));
   },
 
   getDashboardStats: async (uid = auth.currentUser?.uid) => {
@@ -407,14 +370,7 @@ const firebaseServices = {
 
   getTeacherDashboardStats: async () => {
     firebaseServices._assertReady();
-    const studentsSnapshot = await getCountFromServer(collection(db, "users"));
-    const teachersSnapshot = await getCountFromServer(collection(db, "teachers"));
-    const documents = await firebaseServices.getDocumentTotals();
-    return {
-      totalStudents: studentsSnapshot.data().count,
-      totalTeachers: teachersSnapshot.data().count,
-      totalDocuments: documents.totalDocuments,
-    };
+    return {};
   },
 
   getDocumentTotals: async () => {

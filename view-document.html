@@ -27,8 +27,8 @@
 <script type="module" src="assets/js/auth-guard.js"></script>
 <script type="module" src="assets/js/app.js"></script><script type="module" src="assets/js/layout.js"></script><script type="module" src="assets/js/dashboard.js"></script>
 <script type="module">
-  const id = +new URLSearchParams(location.search).get('id');
-  const d = getDocs().find(x=>x.id===id);
+  const id = new URLSearchParams(location.search).get('id');
+  const d = window.documentService.getAllDocuments().find(x=>String(x.id)===String(id));
   if(!d){
     const empty = document.createElement('p');
     empty.className = 'text-muted p-4';
@@ -59,6 +59,6 @@
     }
   }
   window.doDownload = function doDownload(){ if(d){ const a=document.createElement('a'); a.href=d.dataUrl; a.download=d.filename||d.title; a.click(); } };
-  window.doDelete = function doDelete(){ if(!d) return; if(!confirm('Delete this document?')) return; deleteDoc(d.id); slToast('Deleted','success'); setTimeout(()=>history.back(),500); };
+  window.doDelete = async function doDelete(){ if(!d) return; if(!confirm('Delete this document?')) return; await window.documentService.deleteDocument(d.id); slToast('Deleted','success'); setTimeout(()=>history.back(),500); };
 </script>
 </body></html>

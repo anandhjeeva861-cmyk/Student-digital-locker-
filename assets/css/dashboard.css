@@ -23,3 +23,25 @@
 .progress-list .item { display: flex; flex-direction: column; gap: 6px; }
 .progress-list .bar { height: 8px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
 .progress-list .bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #38bdf8); }
+
+.teacher-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.teacher-action-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 150px;
+  color: var(--text);
+}
+
+.teacher-action-card:hover {
+  color: var(--text);
+}
+
+@media (max-width: 900px) {
+  .teacher-action-grid { grid-template-columns: 1fr; }
+}

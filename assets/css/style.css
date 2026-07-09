@@ -294,6 +294,51 @@ body[data-theme="dark"] .table th {
   border-color: var(--border);
 }
 
+.text-muted,
+body[data-theme="dark"] .text-muted {
+  color: var(--muted) !important;
+}
+
+body[data-theme="dark"] .form-control::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+body[data-theme="dark"] .table {
+  --bs-table-bg: var(--surface);
+  --bs-table-color: var(--text);
+  --bs-table-striped-bg: var(--surface-2);
+  --bs-table-hover-bg: rgba(96, 165, 250, 0.1);
+}
+
+body[data-theme="dark"] .btn-outline-secondary {
+  color: #cbd5e1;
+  border-color: rgba(203, 213, 225, 0.35);
+}
+
+body[data-theme="dark"] .btn-outline-secondary:hover {
+  background: rgba(203, 213, 225, 0.12);
+  color: #f8fafc;
+}
+
+body[data-theme="dark"] .btn-link {
+  color: var(--primary);
+}
+
+body[data-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(180%);
+}
+
+body[data-theme="dark"] .dropdown-item {
+  color: var(--text);
+}
+
+body[data-theme="dark"] .dropdown-item:hover,
+body[data-theme="dark"] .dropdown-item:focus {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
 .profile-photo {
   width: 120px;
   height: 120px;

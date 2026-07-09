@@ -15,9 +15,10 @@
       <div class="col-md-6"><label class="form-label">Register Number</label><input name="reg" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label">Department</label>
         <select name="dept" class="form-select" data-department-select required></select></div>
-      <div class="col-md-6"><label class="form-label">Class</label><input name="cls" class="form-control"></div>
+      <div class="col-md-6"><label class="form-label">Year</label><select name="year" class="form-select" data-year-select required><option value="">Select Year</option></select></div>
       <div class="col-md-6"><label class="form-label">Student ID</label><input name="studentId" class="form-control"></div>
       <div class="col-md-6"><label class="form-label">Email</label><input name="email" type="email" class="form-control" required></div>
+      <div class="col-md-6"><label class="form-label">Phone Number</label><input name="phone" class="form-control" maxlength="15"></div>
     </div>
     <div class="mt-4 d-flex gap-2 flex-wrap">
       <button class="btn btn-primary" type="submit"><i class="fas fa-save me-1"></i>Save</button>
@@ -45,22 +46,17 @@
   const f = document.getElementById('addStudentForm');
   async function saveStudent(){
     const d = Object.fromEntries(new FormData(f).entries());
-    if(!d.name || !d.reg || !window.isEmail(d.email)) return slToast('Please complete all fields correctly','error');
+    if(!d.name || !d.reg || !d.year || !window.isEmail(d.email)) return slToast('Please complete all fields correctly','error');
     try {
-      if (window.firebaseServices?.addStudentProfile) {
-        await window.firebaseServices.addStudentProfile({
-          fullName: d.name,
-          registerNumber: d.reg,
-          department: d.dept,
-          cls: d.cls,
-          studentId: d.studentId,
-          email: d.email
-        });
-      } else {
-        const list = getStudents();
-        list.push({id:Date.now(), ...d});
-        saveStudents(list);
-      }
+      await window.userService.addStudent({
+        fullName: d.name,
+        registerNumber: d.reg,
+        department: d.dept,
+        year: d.year,
+        studentId: d.studentId,
+        email: d.email,
+        phone: d.phone
+      });
       f.reset();
       new bootstrap.Modal(document.getElementById('okModal')).show();
     } catch (error) {

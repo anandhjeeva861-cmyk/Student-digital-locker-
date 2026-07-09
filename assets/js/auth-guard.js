@@ -15,8 +15,14 @@ const requiredRole = teacherPages.includes(currentPage)
     : null;
 
 if (!auth) {
-  if (!isPublicPage && window.location.protocol !== 'file:') {
-    console.warn('[auth-guard] Firebase is not configured. Auth redirects are disabled for this page load.');
+  const localAuthenticated = localStorage.getItem('sl_authenticated') === 'true';
+  const localRole = localStorage.getItem('sl_role');
+  if (!localAuthenticated && !isPublicPage) {
+    window.location.href = 'index.html';
+  } else if (localAuthenticated && isPublicPage && !isRegistrationPage) {
+    window.location.href = localRole === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
+  } else if (requiredRole && localRole && localRole !== requiredRole) {
+    window.location.href = localRole === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
   }
 } else {
   window.waitForFirebase?.(() => {

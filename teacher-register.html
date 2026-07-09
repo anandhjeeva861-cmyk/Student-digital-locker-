@@ -51,7 +51,6 @@
 <script type="module" src="assets/js/validation.js"></script>
 <script type="module" src="assets/js/login.js"></script>
 <script type="module">
-  window.waitForFirebase(() => {
   document.getElementById('teacherRegisterForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
@@ -68,10 +67,7 @@
       return;
     }
     try {
-      if (!window.firebaseServices?.registerTeacher) {
-        throw (window.firebaseInitError || new Error('Firebase services are not ready. Check Firebase configuration and initialization.'));
-      }
-      await window.firebaseServices.registerTeacher({
+      await window.authService.registerTeacher({
         fullName: data.fullName,
         department: data.department,
         designation: data.designation,
@@ -79,13 +75,12 @@
         phone: data.phone,
         password: data.password
       });
-      await window.firebaseServices.logout();
+      await window.authService.logout();
       slToast('Teacher registration successful. Please sign in.', 'success');
       setTimeout(() => { window.location.href = 'teacher-login.html'; }, 600);
     } catch (error) {
       slToast(error.message || 'Teacher registration failed', 'error');
     }
   });
-  }, { requiredMethods: ['registerTeacher', 'logout'] });
 </script>
 </body></html>

@@ -26,7 +26,7 @@ StudentLocker/
 ## Features
 
 - Separate student and teacher account flows backed by Firebase Authentication and Firestore
-- Teacher registration with duplicate Teacher ID reservation in `teacherIds`
+- Teacher registration with generated internal faculty identifiers
 - Firestore-backed student, teacher, profile, dashboard, and document data
 - Dark / light mode with Local Storage persistence
 - Form validation, password strength meter, and show/hide password

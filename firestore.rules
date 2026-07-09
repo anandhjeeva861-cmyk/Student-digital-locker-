@@ -8,18 +8,21 @@ service cloud.firestore {
       allow read: if request.auth != null && isTeacher();
       allow create: if request.auth != null
         && (request.auth.uid == userId || isTeacher())
-        && validDepartment(request.resource.data.department);
+        && validDepartment(request.resource.data.department)
+        && validYear(request.resource.data.year)
+        && validRegisterNumber(request.resource.data.registerNumber);
       allow update: if request.auth != null
         && (request.auth.uid == userId || isTeacher())
         && validDepartment(request.resource.data.department)
+        && validYear(request.resource.data.year)
+        && validRegisterNumber(request.resource.data.registerNumber)
         && request.resource.data.role == resource.data.role
         && (request.resource.data.email == resource.data.email || request.auth.uid == userId)
-        && request.resource.data.registerNumber == resource.data.registerNumber
-        && request.resource.data.studentId == resource.data.studentId;
+        && request.resource.data.registerNumber == resource.data.registerNumber;
       allow delete: if request.auth != null && isTeacher();
     }
 
-    // Teachers can read faculty records for dashboard counts, but only update their own document
+    // Teachers can read faculty records, but only update their own document
     match /teachers/{teacherId} {
       allow read: if request.auth != null && request.auth.uid == teacherId;
       allow read: if request.auth != null && isTeacher();
@@ -30,8 +33,7 @@ service cloud.firestore {
         && request.auth.uid == teacherId
         && validDepartment(request.resource.data.department)
         && request.resource.data.role == resource.data.role
-        && (request.resource.data.email == resource.data.email || request.auth.uid == teacherId)
-        && request.resource.data.teacherId == resource.data.teacherId;
+        && (request.resource.data.email == resource.data.email || request.auth.uid == teacherId);
       allow delete: if false;
     }
 
@@ -53,6 +55,14 @@ service cloud.firestore {
         'B.Com Professional Accounting (BCOM PA)',
         'B.Com Information Technology (BCOM IT)'
       ];
+    }
+
+    function validYear(year) {
+      return year in ['I', 'II', 'III'];
+    }
+
+    function validRegisterNumber(registerNumber) {
+      return registerNumber is string && registerNumber.size() > 0;
     }
 
     function ownsExistingStudentDoc() {

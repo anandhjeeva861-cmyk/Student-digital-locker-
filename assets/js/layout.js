@@ -27,7 +27,7 @@
     </div>
     <nav class="nav-list">
       <a class="nav-link ${getRole()==='teacher'?'':'active'}" href="${getRole()==='teacher'?'teacher-dashboard.html':'student-dashboard.html'}"><i class="fas fa-gauge-high"></i> Dashboard</a>
-      ${getRole() === 'teacher' ? `<a class="nav-link" href="add-student.html"><i class="fas fa-user-plus"></i> Add Student</a><a class="nav-link" href="search-student.html"><i class="fas fa-magnifying-glass"></i> Search Students</a><a class="nav-link" href="teacher-profile.html"><i class="fas fa-user-tie"></i> Profile</a>` : `<a class="nav-link" href="personal-documents.html"><i class="fas fa-id-card"></i> Personal Docs</a><a class="nav-link" href="online-certificates.html"><i class="fas fa-cloud"></i> Online Certificates</a><a class="nav-link" href="offline-certificates.html"><i class="fas fa-folder-open"></i> Offline Certificates</a><a class="nav-link" href="academic-certificates.html"><i class="fas fa-graduation-cap"></i> Academic Certificates</a><a class="nav-link" href="profile.html"><i class="fas fa-user"></i> Profile</a>`}
+      ${getRole() === 'teacher' ? `<a class="nav-link" href="add-student.html"><i class="fas fa-user-plus"></i> Add Student</a><a class="nav-link" href="search-student.html"><i class="fas fa-magnifying-glass"></i> Search Students</a><a class="nav-link" href="teacher-profile.html"><i class="fas fa-user-tie"></i> View Profile</a>` : `<a class="nav-link" href="personal-documents.html"><i class="fas fa-id-card"></i> Personal Docs</a><a class="nav-link" href="online-certificates.html"><i class="fas fa-cloud"></i> Online Certificates</a><a class="nav-link" href="offline-certificates.html"><i class="fas fa-folder-open"></i> Offline Certificates</a><a class="nav-link" href="academic-certificates.html"><i class="fas fa-graduation-cap"></i> Academic Certificates</a><a class="nav-link" href="profile.html"><i class="fas fa-user"></i> View Profile</a>`}
       <a id="logoutBtn" class="nav-link" href="#"><i class="fas fa-right-from-bracket"></i> Logout</a>
     </nav>
   `;
@@ -87,7 +87,9 @@
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async (e) => {
       e.preventDefault();
-      if (window.firebaseServices?.logout) {
+      if (window.authService?.logout) {
+        await window.authService.logout();
+      } else if (window.firebaseServices?.logout) {
         await window.firebaseServices.logout();
       }
       window.location.href = 'index.html';

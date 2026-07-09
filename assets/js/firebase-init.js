@@ -3,7 +3,6 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app-check.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
-import { getStorage } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-storage.js";
 
 // This script now relies on `firebase-config.js` to be loaded first.
 // It reads the configuration from the global `window` object.
@@ -27,7 +26,6 @@ const firebaseConfig = {
 
 let auth = null;
 let db = null;
-let storage = null;
 
 const hasRequiredConfig = ![
   firebaseConfig.apiKey,
@@ -63,10 +61,8 @@ if (!hasRequiredConfig) {
   // Get Firebase services
   auth = getAuth(app);
   db = getFirestore(app);
-  storage = getStorage(app);
 }
 
 window.firebaseAuth = auth;
 window.firebaseDb = db;
-window.firebaseStorage = storage;
-export { auth, db, storage };
+export { auth, db };

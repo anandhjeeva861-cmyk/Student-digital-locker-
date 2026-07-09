@@ -25,9 +25,6 @@
                     <button class="nav-link active" id="view-profile-tab" data-bs-toggle="tab" data-bs-target="#view-profile" type="button" role="tab">View Profile</button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link" id="edit-profile-tab" data-bs-toggle="tab" data-bs-target="#edit-profile" type="button" role="tab">Edit Profile</button>
-                </li>
-                <li class="nav-item" role="presentation">
                     <button class="nav-link" id="change-password-tab" data-bs-toggle="tab" data-bs-target="#change-password" type="button" role="tab">Change Password</button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -51,11 +48,8 @@
                                 <div class="col-md-6"><small class="text-muted">Department</small>
                                     <div id="pDept">CSE</div>
                                 </div>
-                                <div class="col-md-6"><small class="text-muted">Class</small>
-                                    <div id="pCls">III-A</div>
-                                </div>
-                                <div class="col-md-6"><small class="text-muted">Student ID</small>
-                                    <div id="pStudentId">SL-001</div>
+                                <div class="col-md-6"><small class="text-muted">Year</small>
+                                    <div id="pYear">-</div>
                                 </div>
                                 <div class="col-md-6"><small class="text-muted">Email</small>
                                     <div id="pEmail">-</div>
@@ -66,21 +60,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-
-                <!-- Edit Profile Tab -->
-                <div class="tab-pane fade" id="edit-profile" role="tabpanel">
-                    <form id="editProfileForm">
-                        <div class="row g-3">
-                            <div class="col-md-6"><label class="form-label">Full Name</label><input name="fullName" id="editFullName" class="form-control"></div>
-                            <div class="col-md-6"><label class="form-label">Register Number</label><input name="registerNumber" id="editReg" class="form-control" readonly></div>
-                            <div class="col-md-6"><label class="form-label">Department</label><select name="department" id="editDept" class="form-select" data-department-select></select></div>
-                            <div class="col-md-6"><label class="form-label">Class</label><input name="cls" id="editCls" class="form-control"></div>
-                            <div class="col-md-6"><label class="form-label">Student ID</label><input name="studentId" id="editStudentId" class="form-control" readonly></div>
-                            <div class="col-md-6"><label class="form-label">Mobile</label><input name="phone" id="editMob" class="form-control"></div>
-                        </div>
-                        <button class="btn btn-primary mt-4" type="submit">Save Changes</button>
-                    </form>
                 </div>
 
                 <!-- Change Password Tab -->
@@ -121,61 +100,28 @@
         const pEmail = document.getElementById('pEmail');
         const pReg = document.getElementById('pReg');
         const pDept = document.getElementById('pDept');
-        const pCls = document.getElementById('pCls');
-        const pStudentId = document.getElementById('pStudentId');
+        const pYear = document.getElementById('pYear');
         const pMob = document.getElementById('pMob');
 
-        const editFullName = document.getElementById('editFullName');
-        const editReg = document.getElementById('editReg');
-        const editDept = document.getElementById('editDept');
-        const editCls = document.getElementById('editCls');
-        const editStudentId = document.getElementById('editStudentId');
-        const editMob = document.getElementById('editMob');
-
         async function renderProfile() {
-            const user = await window.firebaseServices.waitForAuthUser();
+            const user = await window.authService.currentUser();
             if (!user) {
                 window.location.href = 'index.html';
                 return;
             }
 
-            const role = await window.firebaseServices.getUserRole(user.uid);
-            const profile = await window.firebaseServices.getUserProfile(user.uid, role);
+            const profile = await window.userService.getCurrentProfile('student');
 
             if (profile) {
                 pName.textContent = profile.fullName || 'Student Name';
                 pEmail.textContent = profile.email || 'student@college.edu';
                 pReg.textContent = profile.registerNumber || '-';
                 pDept.textContent = profile.department || '-';
-                pCls.textContent = profile.cls || '-';
-                pStudentId.textContent = profile.studentId || '-';
-                pMob.textContent = profile.phone || '-';
-
-                editFullName.value = profile.fullName || '';
-                editReg.value = profile.registerNumber || '';
-                editDept.value = profile.department || '';
-                editCls.value = profile.cls || '';
-                editStudentId.value = profile.studentId || '';
-                editMob.value = profile.phone || '';
+                pYear.textContent = profile.year || '-';
+                pMob.textContent = profile.phone || profile.mobile || '-';
             }
         }
 
-        document.getElementById('editProfileForm').addEventListener('submit', async(e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            try {
-                const user = await window.firebaseServices.waitForAuthUser();
-                if (!user) throw new Error('Please sign in again to update your profile.');
-                const role = await window.firebaseServices.getUserRole(user.uid);
-                await window.firebaseServices.updateUserProfile(user.uid, role, data);
-                slToast('Profile updated successfully!', 'success');
-                renderProfile();
-            } catch (error) {
-                slToast(error.message, 'error');
-            }
-        });
-        
         document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
@@ -192,7 +138,7 @@
             }
 
             try {
-                await window.firebaseServices.updateUserPassword(newPassword);
+                await window.authService.changePassword(newPassword);
                 slToast('Password updated successfully!', 'success');
                 e.target.reset();
             } catch (error) {
@@ -210,7 +156,7 @@
             }
 
             try {
-                await window.firebaseServices.updateUserEmail(newEmail);
+                await window.authService.changeEmail(newEmail);
                 slToast('Email updated successfully! Please verify your new email.', 'success');
                 renderProfile();
                  e.target.reset();
@@ -219,7 +165,7 @@
             }
         });
 
-        window.waitForFirebase(renderProfile);
+        renderProfile();
     </script>
 </body>
 </html>
