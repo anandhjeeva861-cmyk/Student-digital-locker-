@@ -1,6 +1,5 @@
 @media (max-width: 920px) {
   .app-shell { grid-template-columns: 1fr; }
-  .sidebar { position: sticky; top: 0; z-index: 10; }
   .main-panel { padding: 16px; }
 }
 
@@ -9,5 +8,4 @@
   .welcome-hero, .topbar, .page-header { flex-direction: column; align-items: flex-start; }
   .choose-grid { grid-template-columns: 1fr; }
   .auth-card { padding: 24px; }
-  .sidebar .nav-list { flex-direction: row; flex-wrap: wrap; }
 }

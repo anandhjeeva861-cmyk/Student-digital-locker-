@@ -35,17 +35,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /teacherIds/{teacherId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && !exists(/databases/$(database)/documents/teacherIds/$(teacherId))
-        && request.resource.data.uid == request.auth.uid;
-      allow update: if request.auth != null
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == resource.data.uid;
-      allow delete: if false;
-    }
-
     // Function to check if the user is a teacher
     function isTeacher() {
       return request.auth != null && exists(/databases/$(database)/documents/teachers/$(request.auth.uid));

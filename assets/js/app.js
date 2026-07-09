@@ -34,12 +34,12 @@
   window.validateDocumentFile = function(file, options = {}) {
     const {
       maxSizeBytes = 750 * 1024,
-      allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+      allowedTypes = ['application/pdf', 'image/jpeg', 'image/png'],
     } = options;
 
     if (!file) return 'Please select a file.';
     if (!allowedTypes.includes(file.type)) {
-      return 'Only PDF, JPG, PNG, and WebP files are allowed.';
+      return 'Only PDF, JPG, JPEG, and PNG files are allowed.';
     }
     if (file.size > maxSizeBytes) {
       return `File size must be ${Math.round(maxSizeBytes / 1024)} KB or smaller.`;
@@ -171,11 +171,9 @@
             email: data.email,
             password: data.password,
             fullName: data.fullName,
-            registerNumber: data.registerNumber,
             department: data.department,
             cls: data.cls,
-            mobile: data.mobile,
-            studentId: data.studentId
+            mobile: data.mobile
           });
           localStorage.setItem('sl_role', 'student');
           slToast('Registration successful. Please wait for verification.', 'success');
@@ -183,10 +181,11 @@
           return;
         }
         const students = getStudents();
-        students.push({ id: Date.now(), name: data.fullName, reg: data.registerNumber, dept: data.department, ...data });
+        const generatedStudentId = `STU-${Date.now()}`;
+        students.push({ id: Date.now(), name: data.fullName, reg: generatedStudentId, registerNumber: generatedStudentId, dept: data.department, studentId: generatedStudentId, ...data });
         saveStudents(students);
         localStorage.setItem('sl_user', JSON.stringify({ name: data.fullName, email: data.email, role: 'student' }));
-        localStorage.setItem('sl_profile', JSON.stringify({ name: data.fullName, email: data.email, reg: data.registerNumber, dept: data.department, cls: data.cls, studentId: data.studentId, mob: data.mobile }));
+        localStorage.setItem('sl_profile', JSON.stringify({ name: data.fullName, email: data.email, reg: generatedStudentId, registerNumber: generatedStudentId, dept: data.department, cls: data.cls, studentId: generatedStudentId, mob: data.mobile }));
         localStorage.setItem('sl_authenticated', 'true');
         localStorage.setItem('sl_role', 'student');
         slToast('Registration successful. Please wait for verification.', 'success');

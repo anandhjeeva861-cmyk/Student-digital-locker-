@@ -19,7 +19,6 @@
   <form id="teacherRegisterForm" novalidate>
     <div class="row g-3">
       <div class="col-md-6"><label class="form-label" for="fullName">Full Name</label><input id="fullName" name="fullName" class="form-control" required></div>
-      <div class="col-md-6"><label class="form-label" for="teacherId">Teacher ID</label><input id="teacherId" name="teacherId" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label" for="department">Department</label><select id="department" name="department" class="form-select" data-department-select required></select></div>
       <div class="col-md-6"><label class="form-label" for="designation">Designation</label><input id="designation" name="designation" class="form-control" required></div>
       <div class="col-md-6"><label class="form-label" for="phone">Phone Number</label><input id="phone" name="phone" class="form-control" maxlength="15" required></div>
@@ -70,7 +69,6 @@
     try {
       await window.firebaseServices.registerTeacher({
         fullName: data.fullName,
-        teacherId: data.teacherId,
         department: data.department,
         designation: data.designation,
         email: data.email,

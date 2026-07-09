@@ -36,7 +36,8 @@
                     <form id="uploadForm">
                         <div class="mb-3"><label class="form-label">Document Title</label><input type="text" name="title" class="form-control" required></div>
                         <div class="mb-3"><label class="form-label">Description</label><textarea name="description" class="form-control"></textarea></div>
-                        <div class="mb-3"><label class="form-label">File</label><input type="file" name="file" class="form-control" required></div>
+                        <div class="mb-3"><label class="form-label">File</label><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div>
+                        <div class="progress mb-3 d-none" data-upload-progress><div class="progress-bar" style="width:0%"></div></div>
                         <button class="btn btn-primary w-100" type="submit">Upload</button>
                     </form>
                 </div>
@@ -117,15 +118,23 @@
                 slToast('Please select a file', 'error');
                 return;
             }
-            const fileError = validateDocumentFile(file, { maxSizeBytes: 500 * 1024 });
+            const fileError = validateDocumentFile(file, { maxSizeBytes: 700 * 1024 });
             if (fileError) {
                 slToast(fileError, 'error');
                 return;
             }
 
             const reader = new FileReader();
+            const submitButton = uploadForm.querySelector('button[type="submit"]');
+            const progress = uploadForm.querySelector('[data-upload-progress]');
+            const progressBar = progress?.querySelector('.progress-bar');
+            submitButton.disabled = true;
+            submitButton.textContent = 'Uploading...';
+            progress?.classList.remove('d-none');
+            if (progressBar) progressBar.style.width = '35%';
             reader.onload = async (event) => {
                 try {
+                    if (progressBar) progressBar.style.width = '75%';
                     const fileUrl = event.target.result;
                     const profile = await window.firebaseServices.getUserProfile(user.uid, 'student');
                     if (!profile) throw new Error('Student profile was not found.');
@@ -142,13 +151,25 @@
                         department: profile.department,
                     };
                     await window.firebaseServices.addDocument(docData);
+                    if (progressBar) progressBar.style.width = '100%';
                     slToast('Document uploaded successfully', 'success');
                     uploadModal.hide();
                     e.target.reset();
                     renderDocuments();
                 } catch (error) {
                     slToast(error.message, 'error');
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'Upload';
+                    progress?.classList.add('d-none');
+                    if (progressBar) progressBar.style.width = '0%';
                 }
+            };
+            reader.onerror = () => {
+                submitButton.disabled = false;
+                submitButton.textContent = 'Upload';
+                progress?.classList.add('d-none');
+                slToast('Unable to read the selected file.', 'error');
             };
             reader.readAsDataURL(file);
         });

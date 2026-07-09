@@ -7,6 +7,9 @@
     const user = JSON.parse(localStorage.getItem('sl_user') || '{}');
     return user.name || (getRole() === 'teacher' ? 'Teacher' : 'Student');
   }
+  function isActivePage(href) {
+    return window.location.pathname.split('/').pop() === href;
+  }
 
   const shell = document.createElement('div');
   shell.className = 'app-shell';
@@ -28,6 +31,9 @@
       <a id="logoutBtn" class="nav-link" href="#"><i class="fas fa-right-from-bracket"></i> Logout</a>
     </nav>
   `;
+  const overlay = document.createElement('div');
+  overlay.className = 'sidebar-overlay';
+  overlay.setAttribute('data-sidebar-close', '');
 
   const main = document.createElement('main');
   main.className = 'main-panel';
@@ -35,14 +41,25 @@
   const children = Array.from(currentBody.childNodes).filter(node => node.nodeType === 1 && !node.classList?.contains('app-shell'));
   children.forEach(node => main.appendChild(node));
   shell.appendChild(sidebar);
+  shell.appendChild(overlay);
   shell.appendChild(main);
+
+  sidebar.querySelectorAll('.nav-link').forEach((link) => {
+    const href = link.getAttribute('href');
+    link.classList.toggle('active', href && isActivePage(href));
+  });
 
   const topbar = document.createElement('header');
   topbar.className = 'topbar';
   topbar.innerHTML = `
-    <div>
-      <div class="fw-semibold">${document.title}</div>
-      <div class="text-muted small" data-topbar-welcome>Welcome, ${getUserName()}</div>
+    <div class="d-flex align-items-center gap-3">
+      <button type="button" class="menu-btn" data-sidebar-toggle aria-label="Open menu" aria-expanded="false">
+        <i class="fas fa-bars"></i>
+      </button>
+      <div>
+        <div class="fw-semibold">${document.title}</div>
+        <div class="text-muted small" data-topbar-welcome>Welcome, ${getUserName()}</div>
+      </div>
     </div>
     <div class="d-flex align-items-center gap-3">
       <div class="theme-toggle-auth" data-theme-toggle><button type="button" class="theme-btn" aria-label="Toggle theme"><i class="fas fa-moon"></i></button></div>
@@ -50,6 +67,21 @@
   `;
   main.insertBefore(topbar, main.firstChild);
   window.slSetTheme?.(localStorage.getItem('sl_theme') || 'light');
+
+  const menuButton = topbar.querySelector('[data-sidebar-toggle]');
+  const setSidebarOpen = (isOpen) => {
+    document.body.classList.toggle('sidebar-open', isOpen);
+    menuButton?.setAttribute('aria-expanded', String(isOpen));
+    menuButton?.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+  };
+  menuButton?.addEventListener('click', () => setSidebarOpen(!document.body.classList.contains('sidebar-open')));
+  overlay.addEventListener('click', () => setSidebarOpen(false));
+  sidebar.querySelectorAll('.nav-link').forEach((link) => {
+    link.addEventListener('click', () => setSidebarOpen(false));
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setSidebarOpen(false);
+  });
 
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) {

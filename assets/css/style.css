@@ -53,17 +53,45 @@ img { max-width: 100%; display: block; }
 
 .app-shell {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 1fr;
   min-height: 100vh;
 }
 
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1200;
+  width: min(280px, 86vw);
+  height: 100vh;
   background: linear-gradient(180deg, rgba(37,99,235,0.95), rgba(15,23,42,0.95));
   color: white;
   padding: 24px 18px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  transform: translateX(-105%);
+  transition: transform 220ms ease;
+  box-shadow: 16px 0 40px rgba(15, 23, 42, 0.18);
+}
+
+body.sidebar-open .sidebar {
+  transform: translateX(0);
+}
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(15, 23, 42, 0.38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+body.sidebar-open .sidebar-overlay {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .sidebar .brand {
@@ -174,6 +202,22 @@ img { max-width: 100%; display: block; }
 .badge-info {
   display: inline-flex; align-items: center; gap: 6px; width: fit-content;
   padding: 7px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+}
+
+.menu-btn {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text);
+  transition: 180ms ease;
+}
+.menu-btn:hover {
+  color: var(--primary);
+  transform: translateY(-1px);
 }
 .badge-info { background: rgba(37,99,235,0.12); color: var(--primary); }
 

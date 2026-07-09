@@ -1,6 +1,6 @@
 import { auth, db } from './firebase-init.js';
 import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateEmail, updatePassword, deleteUser, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
-import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer, writeBatch } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
 
 const VALID_DEPARTMENTS = window.SL_DEPARTMENTS || [];
 
@@ -19,6 +19,11 @@ const getCollectionName = (category) => {
   }
 };
 
+const buildGeneratedId = (prefix, uid = '') => {
+  const uniquePart = uid ? uid.slice(0, 8).toUpperCase() : Math.random().toString(36).slice(2, 10).toUpperCase();
+  return `${prefix}-${uniquePart}`;
+};
+
 const firebaseServices = {
   _assertReady: () => {
     if (!auth || !db) {
@@ -35,19 +40,11 @@ const firebaseServices = {
 
   registerStudent: async (studentData) => {
     firebaseServices._assertReady();
-    const { email, password, fullName, registerNumber, department, cls, mobile, studentId } = studentData;
+    const { email, password, fullName, department, cls, mobile } = studentData;
     firebaseServices._assertDepartment(department);
-    if (!email || !password || !fullName || !registerNumber || !department || !cls || !mobile || !studentId) {
+    if (!email || !password || !fullName || !department || !cls || !mobile) {
       throw new Error('Please complete all required student registration fields.');
     }
-    const duplicateRegisterQuery = query(collection(db, "users"), where("registerNumber", "==", registerNumber.trim()));
-    const duplicateStudentIdQuery = query(collection(db, "users"), where("studentId", "==", studentId.trim()));
-    const [registerSnapshot, studentIdSnapshot] = await Promise.all([
-      getDocs(duplicateRegisterQuery),
-      getDocs(duplicateStudentIdQuery),
-    ]);
-    if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
-    if (!studentIdSnapshot.empty) throw new Error('This Student ID is already registered.');
     let userCredential;
     try {
       userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -58,35 +55,35 @@ const firebaseServices = {
       throw error;
     }
     const user = userCredential.user;
-    await sendEmailVerification(user);
-    await setDoc(doc(db, "users", user.uid), {
-      uid: user.uid,
-      fullName: fullName.trim(),
-      registerNumber: registerNumber.trim(),
-      email: email.trim(),
-      phone: mobile,
-      department: department,
-      cls: cls,
-      studentId: studentId.trim(),
-      role: 'student',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    const generatedStudentId = buildGeneratedId('STU', user.uid);
+    try {
+      await sendEmailVerification(user);
+      await setDoc(doc(db, "users", user.uid), {
+        uid: user.uid,
+        fullName: fullName.trim(),
+        registerNumber: generatedStudentId,
+        email: email.trim(),
+        phone: mobile.trim(),
+        department: department,
+        cls: cls.trim(),
+        studentId: generatedStudentId,
+        role: 'student',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      await deleteUser(user).catch(() => {});
+      throw error;
+    }
     return user;
   },
 
   registerTeacher: async (teacherData) => {
     firebaseServices._assertReady();
-    const { email, password, fullName, teacherId, department, designation, phone } = teacherData;
+    const { email, password, fullName, department, designation, phone } = teacherData;
     firebaseServices._assertDepartment(department);
-    if (!email || !password || !fullName || !teacherId || !department || !designation || !phone) {
+    if (!email || !password || !fullName || !department || !designation || !phone) {
       throw new Error('Please complete all required teacher registration fields.');
-    }
-    const normalizedTeacherId = teacherId.trim().toUpperCase();
-    const teacherIdRef = doc(db, "teacherIds", normalizedTeacherId);
-    const existingTeacherId = await getDoc(teacherIdRef);
-    if (existingTeacherId.exists()) {
-      throw new Error('This Teacher ID is already registered.');
     }
     let userCredential;
     try {
@@ -98,29 +95,23 @@ const firebaseServices = {
       throw error;
     }
     const user = userCredential.user;
-    await sendEmailVerification(user);
-    const batch = writeBatch(db);
-    batch.set(doc(db, "teachers", user.uid), {
-      uid: user.uid,
-      fullName: fullName.trim(),
-      teacherId: normalizedTeacherId,
-      email: email.trim(),
-      phone: phone.trim(),
-      department: department,
-      designation: designation.trim(),
-      role: 'teacher',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(teacherIdRef, {
-      uid: user.uid,
-      email: email.trim(),
-      createdAt: serverTimestamp(),
-    });
+    const generatedTeacherId = buildGeneratedId('TCH', user.uid);
     try {
-      await batch.commit();
+      await sendEmailVerification(user);
+      await setDoc(doc(db, "teachers", user.uid), {
+        uid: user.uid,
+        fullName: fullName.trim(),
+        teacherId: generatedTeacherId,
+        email: email.trim(),
+        phone: phone.trim(),
+        department: department,
+        designation: designation.trim(),
+        role: 'teacher',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
     } catch (error) {
-      await deleteUser(user);
+      await deleteUser(user).catch(() => {});
       throw error;
     }
     return user;
@@ -189,12 +180,6 @@ const firebaseServices = {
     if (!role) return;
     const collectionName = role === 'teacher' ? 'teachers' : 'users';
     await updateDoc(doc(db, collectionName, user.uid), { email, updatedAt: serverTimestamp() });
-    if (role === 'teacher') {
-      const profile = await firebaseServices.getUserProfile(user.uid, 'teacher');
-      if (profile?.teacherId) {
-        await updateDoc(doc(db, "teacherIds", profile.teacherId), { email, updatedAt: serverTimestamp() });
-      }
-    }
   },
 
   updateUserPassword: async (newPassword) => {
@@ -208,8 +193,15 @@ const firebaseServices = {
     firebaseServices._assertReady();
     if (!docData.studentUid) throw new Error('Please sign in before uploading documents.');
     if (!docData.title?.trim()) throw new Error('Please enter a document title.');
+    if (!docData.fileUrl || !docData.fileName || !docData.fileType) throw new Error('Please select a valid document file.');
     const collectionName = getCollectionName(docData.category);
-    await addDoc(collection(db, collectionName), { ...docData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    await addDoc(collection(db, collectionName), {
+      ...docData,
+      title: docData.title.trim(),
+      description: docData.description?.trim() || '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
   },
 
   getDocuments: async (uid, category) => {
@@ -260,14 +252,15 @@ const firebaseServices = {
     firebaseServices._assertDepartment(studentData.department);
     const registerNumber = studentData.registerNumber?.trim();
     const studentId = studentData.studentId?.trim();
+    if (!registerNumber) throw new Error('Please enter a register number.');
     const duplicateRegisterQuery = query(collection(db, "users"), where("registerNumber", "==", registerNumber));
-    const duplicateStudentIdQuery = query(collection(db, "users"), where("studentId", "==", studentId));
-    const [registerSnapshot, studentIdSnapshot] = await Promise.all([
-      getDocs(duplicateRegisterQuery),
-      getDocs(duplicateStudentIdQuery),
-    ]);
+    const registerSnapshot = await getDocs(duplicateRegisterQuery);
     if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
-    if (studentId && !studentIdSnapshot.empty) throw new Error('This Student ID is already registered.');
+    if (studentId) {
+      const duplicateStudentIdQuery = query(collection(db, "users"), where("studentId", "==", studentId));
+      const studentIdSnapshot = await getDocs(duplicateStudentIdQuery);
+      if (!studentIdSnapshot.empty) throw new Error('This Student ID is already registered.');
+    }
     const ref = await addDoc(collection(db, "users"), {
       fullName: studentData.fullName?.trim() || '',
       registerNumber,
