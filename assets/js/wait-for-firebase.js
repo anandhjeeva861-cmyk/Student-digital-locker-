@@ -10,6 +10,7 @@
     const {
       timeoutMs = 15000,
       pollIntervalMs = 200,
+      requiredMethods = [],
     } = opts;
 
     const started = Date.now();
@@ -28,7 +29,11 @@
       };
 
       const hasServices = () => {
-        return !!(window.firebaseServices && typeof window.firebaseServices === 'object');
+        return !!(
+          window.firebaseServices
+          && typeof window.firebaseServices === 'object'
+          && requiredMethods.every((method) => typeof window.firebaseServices[method] === 'function')
+        );
       };
 
       // If already ready, finish.
@@ -50,14 +55,14 @@
         }
         if (Date.now() - started > timeoutMs) {
           window.clearInterval(t);
-          // Provide a helpful toast, but do not hard-crash.
+          window.removeEventListener('firebase-ready', onEvent);
           if (typeof window.slToast === 'function') {
             window.slToast(
               'Firebase is not configured or failed to initialize. Check console for details.',
               'error'
             );
           }
-          finish();
+          resolve(false);
         }
       }, pollIntervalMs);
     });

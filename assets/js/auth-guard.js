@@ -7,6 +7,7 @@ const studentPages = ['student-dashboard.html', 'profile.html', 'personal-docume
 
 const currentPage = window.location.pathname.split('/').pop() || '';
 const isPublicPage = publicPages.includes(currentPage);
+const isRegistrationPage = ['student-register.html', 'teacher-register.html'].includes(currentPage);
 const requiredRole = teacherPages.includes(currentPage)
   ? 'teacher'
   : studentPages.includes(currentPage)
@@ -24,11 +25,12 @@ if (!auth) {
         if (user) {
           const role = await window.firebaseServices.getUserRole(user.uid);
           if (!role) {
+            if (isRegistrationPage) return;
             await window.firebaseServices.logout();
             if (!isPublicPage) window.location.href = 'index.html';
             return;
           }
-          if (isPublicPage) {
+          if (isPublicPage && !isRegistrationPage) {
             window.location.href = role === 'teacher' ? 'teacher-dashboard.html' : 'student-dashboard.html';
             return;
           }

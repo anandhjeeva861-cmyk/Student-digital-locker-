@@ -1,8 +1,11 @@
-import { auth, db } from './firebase-init.js';
+import { auth, db, storage } from './firebase-init.js';
 import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateEmail, updatePassword, deleteUser, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
 import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-storage.js";
 
 const VALID_DEPARTMENTS = window.SL_DEPARTMENTS || [];
+const VALID_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const getCollectionName = (category) => {
   switch (category) {
@@ -24,11 +27,35 @@ const buildGeneratedId = (prefix, uid = '') => {
   return `${prefix}-${uniquePart}`;
 };
 
+const isEmail = (value = '') => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim());
+
+const validatePassword = (password = '') => {
+  if (password.length < 8) throw new Error('Password must be at least 8 characters long.');
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error('Password must include both letters and numbers.');
+  }
+};
+
+const sanitizeFileName = (fileName = 'document') => {
+  return fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'document';
+};
+
+const getStoragePath = (uid, collectionName, fileName) => {
+  return `documents/${uid}/${collectionName}/${Date.now()}-${sanitizeFileName(fileName)}`;
+};
+
 const firebaseServices = {
   _assertReady: () => {
     if (!auth || !db) {
       const err = window.firebaseInitError || new Error('Firebase is not initialized. Missing/placeholder config.');
       throw err;
+    }
+  },
+
+  _assertStorageReady: () => {
+    firebaseServices._assertReady();
+    if (!storage) {
+      throw new Error('Firebase Storage is not initialized. Check the Firebase storageBucket setting.');
     }
   },
 
@@ -42,6 +69,8 @@ const firebaseServices = {
     firebaseServices._assertReady();
     const { email, password, fullName, department, cls, mobile } = studentData;
     firebaseServices._assertDepartment(department);
+    if (!isEmail(email)) throw new Error('Please enter a valid email address.');
+    validatePassword(password);
     if (!email || !password || !fullName || !department || !cls || !mobile) {
       throw new Error('Please complete all required student registration fields.');
     }
@@ -82,6 +111,8 @@ const firebaseServices = {
     firebaseServices._assertReady();
     const { email, password, fullName, department, designation, phone } = teacherData;
     firebaseServices._assertDepartment(department);
+    if (!isEmail(email)) throw new Error('Please enter a valid email address.');
+    validatePassword(password);
     if (!email || !password || !fullName || !department || !designation || !phone) {
       throw new Error('Please complete all required teacher registration fields.');
     }
@@ -189,6 +220,55 @@ const firebaseServices = {
     await updatePassword(user, newPassword);
   },
 
+  uploadDocument: async ({ file, title, description = '', category }) => {
+    firebaseServices._assertStorageReady();
+    const user = auth.currentUser;
+    if (!user) throw new Error('Please sign in before uploading documents.');
+    if (!title?.trim()) throw new Error('Please enter a document title.');
+    if (!file) throw new Error('Please select a file.');
+    if (!VALID_FILE_TYPES.includes(file.type)) {
+      throw new Error('Only PDF, JPG, JPEG, and PNG files are allowed.');
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      throw new Error('File size must be 5 MB or smaller.');
+    }
+
+    const collectionName = getCollectionName(category);
+    const profile = await firebaseServices.getUserProfile(user.uid, 'student');
+    if (!profile) throw new Error('Student profile was not found.');
+
+    const storagePath = getStoragePath(user.uid, collectionName, file.name);
+    const fileRef = ref(storage, storagePath);
+    await uploadBytes(fileRef, file, {
+      contentType: file.type,
+      customMetadata: {
+        studentUid: user.uid,
+        category,
+      },
+    });
+    const fileUrl = await getDownloadURL(fileRef);
+
+    const refDoc = await addDoc(collection(db, collectionName), {
+      title: title.trim(),
+      description: description?.trim() || '',
+      category,
+      fileName: file.name,
+      fileType: file.type,
+      fileSize: file.size,
+      fileSizeLabel: window.formatFileSize ? window.formatFileSize(file.size) : `${file.size} B`,
+      fileUrl,
+      storagePath,
+      studentUid: user.uid,
+      studentName: profile.fullName || '',
+      registerNumber: profile.registerNumber || '',
+      department: profile.department || '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return refDoc.id;
+  },
+
   addDocument: async (docData) => {
     firebaseServices._assertReady();
     if (!docData.studentUid) throw new Error('Please sign in before uploading documents.');
@@ -221,7 +301,15 @@ const firebaseServices = {
   deleteDocument: async (docId, category) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
-    await deleteDoc(doc(db, collectionName, docId));
+    const docRef = doc(db, collectionName, docId);
+    const snapshot = await getDoc(docRef);
+    if (snapshot.exists()) {
+      const data = snapshot.data();
+      if (data.storagePath && storage) {
+        await deleteObject(ref(storage, data.storagePath)).catch(() => {});
+      }
+    }
+    await deleteDoc(docRef);
   },
 
   searchStudents: async (searchParams) => {

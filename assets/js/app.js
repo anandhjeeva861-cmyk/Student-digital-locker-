@@ -47,6 +47,13 @@
     return '';
   };
 
+  window.formatFileSize = function(bytes = 0) {
+    const size = Number(bytes) || 0;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
   window.slSetTheme = function(theme){
     document.documentElement.setAttribute('data-theme', theme);
     document.body.setAttribute('data-theme', theme);
@@ -163,33 +170,27 @@
     form.addEventListener('submit', async function(e){
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form).entries());
+      if(!isEmail(data.email)){ slToast('Please enter a valid email address', 'error'); return; }
       if(data.password !== data.confirmPassword){ slToast('Passwords do not match', 'error'); return; }
-      if(passwordStrength(data.password) < 2){ slToast('Use a stronger password', 'error'); return; }
+      if((data.password || '').length < 8 || !/[A-Za-z]/.test(data.password) || !/[0-9]/.test(data.password)){
+        slToast('Password must be at least 8 characters and include letters and numbers', 'error');
+        return;
+      }
       try {
-        if(window.firebaseServices?.registerStudent){
-          await window.firebaseServices.registerStudent({
-            email: data.email,
-            password: data.password,
-            fullName: data.fullName,
-            department: data.department,
-            cls: data.cls,
-            mobile: data.mobile
-          });
-          localStorage.setItem('sl_role', 'student');
-          slToast('Registration successful. Please wait for verification.', 'success');
-          setTimeout(()=>window.location.href = 'index.html', 500);
-          return;
+        if(!window.firebaseServices?.registerStudent){
+          throw (window.firebaseInitError || new Error('Firebase services are not ready. Check Firebase configuration and initialization.'));
         }
-        const students = getStudents();
-        const generatedStudentId = `STU-${Date.now()}`;
-        students.push({ id: Date.now(), name: data.fullName, reg: generatedStudentId, registerNumber: generatedStudentId, dept: data.department, studentId: generatedStudentId, ...data });
-        saveStudents(students);
-        localStorage.setItem('sl_user', JSON.stringify({ name: data.fullName, email: data.email, role: 'student' }));
-        localStorage.setItem('sl_profile', JSON.stringify({ name: data.fullName, email: data.email, reg: generatedStudentId, registerNumber: generatedStudentId, dept: data.department, cls: data.cls, studentId: generatedStudentId, mob: data.mobile }));
-        localStorage.setItem('sl_authenticated', 'true');
+        await window.firebaseServices.registerStudent({
+          email: data.email,
+          password: data.password,
+          fullName: data.fullName,
+          department: data.department,
+          cls: data.cls,
+          mobile: data.mobile
+        });
         localStorage.setItem('sl_role', 'student');
         slToast('Registration successful. Please wait for verification.', 'success');
-        setTimeout(()=>window.location.href = 'student-dashboard.html', 500);
+        setTimeout(()=>window.location.href = 'index.html', 500);
       } catch (error) {
         slToast(error.message || 'Registration failed', 'error');
       }

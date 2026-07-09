@@ -53,5 +53,5 @@
 <script type="module" src="assets/js/app.js"></script>
 <script type="module" src="assets/js/validation.js"></script>
 <script type="module" src="assets/js/login.js"></script>
-<script type="module">window.handleRegister('registerForm');</script>
+<script type="module">window.waitForFirebase(() => window.handleRegister('registerForm'), { requiredMethods: ['registerStudent'] });</script>
 </body></html>

@@ -51,6 +51,7 @@
 <script type="module" src="assets/js/validation.js"></script>
 <script type="module" src="assets/js/login.js"></script>
 <script type="module">
+  window.waitForFirebase(() => {
   document.getElementById('teacherRegisterForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
@@ -58,8 +59,8 @@
       slToast('Passwords do not match', 'error');
       return;
     }
-    if (passwordStrength(data.password) < 2) {
-      slToast('Use a stronger password', 'error');
+    if ((data.password || '').length < 8 || !/[A-Za-z]/.test(data.password) || !/[0-9]/.test(data.password)) {
+      slToast('Password must be at least 8 characters and include letters and numbers', 'error');
       return;
     }
     if (!isEmail(data.email)) {
@@ -67,6 +68,9 @@
       return;
     }
     try {
+      if (!window.firebaseServices?.registerTeacher) {
+        throw (window.firebaseInitError || new Error('Firebase services are not ready. Check Firebase configuration and initialization.'));
+      }
       await window.firebaseServices.registerTeacher({
         fullName: data.fullName,
         department: data.department,
@@ -82,5 +86,6 @@
       slToast(error.message || 'Teacher registration failed', 'error');
     }
   });
+  }, { requiredMethods: ['registerTeacher', 'logout'] });
 </script>
 </body></html>

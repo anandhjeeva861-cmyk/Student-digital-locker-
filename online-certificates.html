@@ -92,6 +92,9 @@
                             <div class="sl-icon-circle"><i class="fas fa-file-alt"></i></div>
                         </div>
                         <p class="text-muted small mt-2">${escapeHtml(doc.description || '')}</p>
+                        <div class="text-muted small">Category: ${escapeHtml(doc.category || category)}</div>
+                        <div class="text-muted small">File: ${escapeHtml(doc.fileName || '-')}</div>
+                        <div class="text-muted small">Size: ${escapeHtml(doc.fileSizeLabel || formatFileSize(doc.fileSize || 0))}</div>
                         <div class="mt-auto d-flex gap-2 pt-2">
                             <button class="btn btn-sm btn-outline-primary" data-preview-doc="${escapeHtml(doc.id)}"><i class="fas fa-eye me-1"></i>View</button>
                             <a href="${escapeHtml(doc.fileUrl || '')}" download="${escapeHtml(doc.fileName || 'document')}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-download me-1"></i>Download</a>
@@ -118,13 +121,12 @@
                 slToast('Please select a file', 'error');
                 return;
             }
-            const fileError = validateDocumentFile(file, { maxSizeBytes: 700 * 1024 });
+            const fileError = validateDocumentFile(file, { maxSizeBytes: 5 * 1024 * 1024 });
             if (fileError) {
                 slToast(fileError, 'error');
                 return;
             }
 
-            const reader = new FileReader();
             const submitButton = uploadForm.querySelector('button[type="submit"]');
             const progress = uploadForm.querySelector('[data-upload-progress]');
             const progressBar = progress?.querySelector('.progress-bar');
@@ -132,46 +134,22 @@
             submitButton.textContent = 'Uploading...';
             progress?.classList.remove('d-none');
             if (progressBar) progressBar.style.width = '35%';
-            reader.onload = async (event) => {
-                try {
-                    if (progressBar) progressBar.style.width = '75%';
-                    const fileUrl = event.target.result;
-                    const profile = await window.firebaseServices.getUserProfile(user.uid, 'student');
-                    if (!profile) throw new Error('Student profile was not found.');
-                    const docData = {
-                        title,
-                        description,
-                        category,
-                        fileName: file.name,
-                        fileType: file.type,
-                        fileUrl,
-                        studentUid: user.uid,
-                        studentName: profile.fullName,
-                        registerNumber: profile.registerNumber,
-                        department: profile.department,
-                    };
-                    await window.firebaseServices.addDocument(docData);
-                    if (progressBar) progressBar.style.width = '100%';
-                    slToast('Document uploaded successfully', 'success');
-                    uploadModal.hide();
-                    e.target.reset();
-                    renderDocuments();
-                } catch (error) {
-                    slToast(error.message, 'error');
-                } finally {
-                    submitButton.disabled = false;
-                    submitButton.textContent = 'Upload';
-                    progress?.classList.add('d-none');
-                    if (progressBar) progressBar.style.width = '0%';
-                }
-            };
-            reader.onerror = () => {
+            try {
+                if (progressBar) progressBar.style.width = '75%';
+                await window.firebaseServices.uploadDocument({ title, description, category, file });
+                if (progressBar) progressBar.style.width = '100%';
+                slToast('Document uploaded successfully', 'success');
+                uploadModal.hide();
+                e.target.reset();
+                renderDocuments();
+            } catch (error) {
+                slToast(error.message, 'error');
+            } finally {
                 submitButton.disabled = false;
                 submitButton.textContent = 'Upload';
                 progress?.classList.add('d-none');
-                slToast('Unable to read the selected file.', 'error');
-            };
-            reader.readAsDataURL(file);
+                if (progressBar) progressBar.style.width = '0%';
+            }
         });
 
         window.deleteDoc = async (id) => {
