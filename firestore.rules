@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Students can only read and write to their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Teachers can only read and write to their own teacher document
+    match /teachers/{teacherId} {
+      allow read, write: if request.auth.uid == teacherId;
+    }
+
+    // Function to check if the user is a teacher
+    function isTeacher() {
+      return exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+
+    // Rules for student-specific collections
+    match /onlineCertificates/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+
+    match /offlineCertificates/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+
+    match /academicCertificates/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+
+    match /personalCertificates/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+
+    match /notifications/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+
+    match /activityLogs/{docId} {
+      allow read, write, delete: if request.auth.uid == resource.data.studentUid || isTeacher();
+    }
+  }
+}

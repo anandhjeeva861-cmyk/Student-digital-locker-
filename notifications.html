@@ -12,6 +12,7 @@
     <button class="btn btn-outline-primary" onclick="markAll()"><i class="fas fa-check-double me-1"></i>Mark all read</button></div>
   <div class="sl-card p-0" id="notifList"></div>
 </div>
+<script type="module" src="assets/js/auth-guard.js"></script>
 <script src="assets/js/app.js"></script><script src="assets/js/layout.js"></script>
 <script>
   const seed = JSON.parse(localStorage.getItem('sl_notifs')||'null') || [

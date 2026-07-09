@@ -28,7 +28,7 @@
       <a class="nav-link" href="profile.html"><i class="fas fa-user"></i> Profile</a>
       <a class="nav-link" href="notifications.html"><i class="fas fa-bell"></i> Notifications</a>
       <a class="nav-link" href="settings.html"><i class="fas fa-gear"></i> Settings</a>
-      <a class="nav-link" href="index.html" onclick="localStorage.removeItem('sl_authenticated'); localStorage.removeItem('sl_role');"><i class="fas fa-right-from-bracket"></i> Logout</a>
+      <a id="logoutBtn" class="nav-link" href="#"><i class="fas fa-right-from-bracket"></i> Logout</a>
     </nav>
   `;
 
@@ -53,4 +53,15 @@
     </div>
   `;
   main.insertBefore(topbar, main.firstChild);
+
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      if (window.firebaseServices?.logout) {
+        await window.firebaseServices.logout();
+      }
+      window.location.href = 'index.html';
+    });
+  }
 })();

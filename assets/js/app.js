@@ -2,13 +2,6 @@
   const isBrowser = typeof window !== 'undefined';
   if(!isBrowser) return;
 
-  import('./firebase-init.js').catch((error) => console.error('Firebase init failed', error));
-
-  window.waitForFirebase = function(callback){
-    if(window.firebaseServices){ callback(); return; }
-    window.addEventListener('firebase-ready', () => callback(), { once: true });
-  };
-
   const toastContainer = document.createElement('div');
   toastContainer.className = 'toast-container';
   document.body.appendChild(toastContainer);
