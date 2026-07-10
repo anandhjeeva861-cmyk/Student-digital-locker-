@@ -18,5 +18,12 @@ export const firebaseConfig = {
 export const appCheckSiteKey = readEnv('VITE_FIREBASE_APP_CHECK_SITE_KEY');
 
 export function hasFirebaseConfig(config = firebaseConfig) {
-  return Boolean(config.apiKey && config.authDomain && config.projectId && config.appId);
+  return Boolean(
+    config.apiKey
+      && config.authDomain
+      && config.projectId
+      && config.storageBucket
+      && config.messagingSenderId
+      && config.appId
+  );
 }

@@ -542,6 +542,11 @@
       if (!title?.trim()) throw new Error('Please enter a document title.');
       const fileError = window.validateDocumentFile(file, { maxSizeBytes: 5 * 1024 * 1024 });
       if (fileError) throw new Error(fileError);
+      if (window.firebaseServices?.uploadDocument && !window.firebaseInitError) {
+        const uploaded = await window.firebaseServices.uploadDocument({ title, description, category, file });
+        return uploaded.id;
+      }
+
       const dataUrl = await readFileAsDataUrl(file);
       const docs = window.documentService.getAllDocuments();
       const doc = {
@@ -564,10 +569,6 @@
         year: profile?.year || '',
         createdAt: new Date().toISOString(),
       };
-      if (window.firebaseServices?.addDocument && !window.firebaseInitError) {
-        await window.firebaseServices.addDocument(doc);
-        return doc.id;
-      }
       docs.push(doc);
       writeJson('sl_docs', docs);
       return doc.id;

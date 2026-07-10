@@ -5,7 +5,7 @@ import {
   signOut,
   updateEmail,
   updatePassword,
-} from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js';
+} from 'firebase/auth';
 import { auth } from './index.js';
 
 function requireAuth() {

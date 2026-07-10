@@ -1,11 +1,13 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js';
-import { getAuth } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js';
-import { getFirestore } from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js';
-import { firebaseConfig, hasFirebaseConfig } from './firebaseConfig.js';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
+import { appCheckSiteKey, firebaseConfig, hasFirebaseConfig } from './firebaseConfig.js';
 
-export const firebaseApp = hasFirebaseConfig() ? initializeApp(firebaseConfig) : null;
+export const firebaseApp = hasFirebaseConfig() ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null;
 export const auth = firebaseApp ? getAuth(firebaseApp) : null;
 export const firestore = firebaseApp ? getFirestore(firebaseApp) : null;
+export const storage = firebaseApp ? getStorage(firebaseApp) : null;
 export const db = firestore;
 
-export { firebaseConfig, hasFirebaseConfig };
+export { appCheckSiteKey, firebaseConfig, hasFirebaseConfig };

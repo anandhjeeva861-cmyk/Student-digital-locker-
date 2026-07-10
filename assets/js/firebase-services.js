@@ -1,6 +1,7 @@
-import { auth, db } from './firebase-init.js';
-import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateEmail, updatePassword, deleteUser, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
-import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+import { auth, db, storage } from './firebase-init.js';
+import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateEmail, updatePassword, deleteUser, onAuthStateChanged } from 'firebase/auth';
+import { setDoc, doc, getDoc, serverTimestamp, updateDoc, addDoc, collection, getDocs, query, where, deleteDoc, getCountFromServer } from 'firebase/firestore';
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
 const VALID_DEPARTMENTS = window.SL_DEPARTMENTS || [];
 const VALID_YEARS = window.SL_YEARS || ['I', 'II', 'III'];
@@ -69,6 +70,8 @@ const getActiveStudentProfile = async () => {
 
 const getStudentUid = (student, fallbackId = '') => student?.uid || fallbackId;
 
+const safeFileName = (name = 'document') => String(name).replace(/[^A-Za-z0-9._-]/g, '_');
+
 const assertTeacherCanAccessStudent = async (student, teacherProfile = null) => {
   const teacher = teacherProfile || await getActiveTeacherProfile();
   if (!student || student.department !== teacher.department) {
@@ -92,7 +95,7 @@ const assertTeacherCanAccessDocumentData = async (documentData, teacherProfile =
 
 const firebaseServices = {
   _assertReady: () => {
-    if (!auth || !db) {
+    if (!auth || !db || !storage) {
       const err = window.firebaseInitError || new Error('Firebase is not initialized. Missing/placeholder config.');
       throw err;
     }
@@ -300,6 +303,51 @@ const firebaseServices = {
     });
   },
 
+  uploadDocument: async ({ file, title, description = '', category }) => {
+    firebaseServices._assertReady();
+    const activeStudent = await getActiveStudentProfile();
+    if (!file) throw new Error('Please select a valid document file.');
+    if (!title?.trim()) throw new Error('Please enter a document title.');
+    const collectionName = getCollectionName(category);
+    const storagePath = `students/${activeStudent.uid}/${collectionName}/${Date.now()}-${safeFileName(file.name)}`;
+    const fileRef = ref(storage, storagePath);
+    await uploadBytes(fileRef, file, {
+      contentType: file.type || 'application/octet-stream',
+      customMetadata: {
+        studentUid: activeStudent.uid,
+        department: activeStudent.department,
+        category,
+      },
+    });
+    const fileUrl = await getDownloadURL(fileRef);
+    const documentRecord = {
+      title,
+      description,
+      category,
+      fileName: file.name,
+      filename: file.name,
+      fileType: file.type,
+      type: file.type,
+      fileSize: file.size,
+      fileSizeLabel: window.formatFileSize?.(file.size) || `${file.size} B`,
+      fileUrl,
+      storagePath,
+      studentUid: activeStudent.uid,
+      studentName: activeStudent.fullName || activeStudent.name || '',
+      registerNumber: activeStudent.registerNumber || activeStudent.reg || '',
+      department: activeStudent.department,
+      year: activeStudent.year || '',
+    };
+    const documentRef = await addDoc(collection(db, collectionName), {
+      ...documentRecord,
+      title: title.trim(),
+      description: description.trim(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { id: documentRef.id, ...documentRecord };
+  },
+
   getDocuments: async (uid, category) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
@@ -369,6 +417,11 @@ const firebaseServices = {
       await assertTeacherCanAccessDocumentData(currentData);
     } else if (auth.currentUser && String(currentData.studentUid) !== String(auth.currentUser.uid)) {
       throw new Error('Access denied. You can delete only your own documents.');
+    }
+    if (currentData.storagePath) {
+      await deleteObject(ref(storage, currentData.storagePath)).catch((error) => {
+        if (error.code !== 'storage/object-not-found') throw error;
+      });
     }
     await deleteDoc(doc(db, collectionName, docId));
   },

@@ -1,5 +1,5 @@
 import { auth } from './firebase-init.js';
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+import { onAuthStateChanged } from 'firebase/auth';
 
 const publicPages = ['index.html', 'student-register.html', 'teacher-login.html', 'teacher-register.html', ''];
 const teacherPages = ['teacher-dashboard.html', 'teacher-profile.html', 'add-student.html', 'search-student.html'];

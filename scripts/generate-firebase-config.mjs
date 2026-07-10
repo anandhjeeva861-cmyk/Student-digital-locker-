@@ -18,12 +18,14 @@ function parseEnv(contents) {
         if (index === -1) return [line, ''];
         const key = line.slice(0, index).trim();
         let value = line.slice(index + 1).trim();
+        if (value.endsWith(',')) value = value.slice(0, -1).trim();
         if (
           (value.startsWith('"') && value.endsWith('"')) ||
           (value.startsWith("'") && value.endsWith("'"))
         ) {
           value = value.slice(1, -1);
         }
+        if (value.endsWith(',')) value = value.slice(0, -1).trim();
         return [key, value];
       })
   );

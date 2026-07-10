@@ -10,7 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
-} from 'https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js';
+} from 'firebase/firestore';
 import { firestore } from './index.js';
 
 function requireFirestore() {
