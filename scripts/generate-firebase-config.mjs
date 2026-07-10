@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const envPath = resolve(root, '.env');
+const localEnvPath = resolve(root, '.env.local');
 const outputPath = resolve(root, 'assets/js/firebase-config.generated.js');
 
 function parseEnv(contents) {
@@ -28,8 +29,25 @@ function parseEnv(contents) {
   );
 }
 
-const env = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
-const pick = (name) => env[`VITE_${name}`] || env[`REACT_APP_${name}`] || '';
+const baseEnv = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
+const localEnv = existsSync(localEnvPath) ? parseEnv(readFileSync(localEnvPath, 'utf8')) : {};
+
+function isTemplateValue(value) {
+  if (typeof value !== 'string') return true;
+  const normalized = value.trim().toLowerCase();
+  return !normalized || normalized.startsWith('your-') || normalized.startsWith('your_');
+}
+
+const pick = (name) => {
+  const keys = [`VITE_${name}`, `REACT_APP_${name}`];
+  for (const key of keys) {
+    if (localEnv[key] && !isTemplateValue(localEnv[key])) return localEnv[key];
+  }
+  for (const key of keys) {
+    if (baseEnv[key]) return baseEnv[key];
+  }
+  return '';
+};
 
 const config = {
   apiKey: pick('FIREBASE_API_KEY'),
@@ -57,4 +75,3 @@ if (missing.length) {
 } else {
   console.log('[firebase-config] Generated assets/js/firebase-config.generated.js');
 }
-

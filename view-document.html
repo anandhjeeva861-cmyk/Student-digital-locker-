@@ -28,37 +28,80 @@
 <script type="module" src="assets/js/app.js"></script><script type="module" src="assets/js/layout.js"></script><script type="module" src="assets/js/dashboard.js"></script>
 <script type="module">
   const id = new URLSearchParams(location.search).get('id');
-  const d = window.documentService.getAllDocuments().find(x=>String(x.id)===String(id));
-  if(!d){
+  const category = new URLSearchParams(location.search).get('category') || '';
+  let d = null;
+
+  function fileUrl(doc) {
+    return doc?.fileUrl || doc?.dataUrl || '';
+  }
+
+  function fileType(doc) {
+    return doc?.fileType || doc?.type || '';
+  }
+
+  async function loadDocument() {
+    const user = await window.authService.currentUser();
+    d = await window.documentService.getDocumentById(id, { uid: user?.uid || '', category });
+    const viewer = document.getElementById('viewer');
+    viewer.replaceChildren();
+
+    if(!d){
     const empty = document.createElement('p');
     empty.className = 'text-muted p-4';
     empty.textContent = 'Document not found.';
-    document.getElementById('viewer').appendChild(empty);
-  }
-  else {
+      viewer.appendChild(empty);
+      return;
+    }
+
     document.getElementById('docTitle').textContent = d.title;
-    const v = document.getElementById('viewer');
-    if(d.type && d.type.startsWith('image/')) {
+    const type = fileType(d);
+    const url = fileUrl(d);
+
+    if(!url) {
+      const empty = document.createElement('p');
+      empty.className = 'text-muted p-4';
+      empty.textContent = 'Preview is not available for this document.';
+      viewer.appendChild(empty);
+    } else if(type.startsWith('image/')) {
       const image = document.createElement('img');
-      image.src = d.dataUrl;
+      image.src = url;
       image.className = 'img-fluid rounded';
-      v.appendChild(image);
-    } else if(d.type==='application/pdf') {
+      viewer.appendChild(image);
+    } else if(type === 'application/pdf') {
       const frame = document.createElement('iframe');
-      frame.src = d.dataUrl;
+      frame.src = url;
       frame.style.cssText = 'width:100%;height:75vh;border:0';
-      v.appendChild(frame);
+      viewer.appendChild(frame);
     } else {
       const wrap = document.createElement('div');
       wrap.className = 'p-5';
       wrap.innerHTML = '<i class="fas fa-file fa-3x text-primary mb-3"></i>';
       const title = document.createElement('h5');
-      title.textContent = d.title;
+      title.textContent = 'Preview is not supported for this file type.';
       wrap.appendChild(title);
-      v.appendChild(wrap);
+      viewer.appendChild(wrap);
     }
   }
-  window.doDownload = function doDownload(){ if(d){ const a=document.createElement('a'); a.href=d.dataUrl; a.download=d.filename||d.title; a.click(); } };
-  window.doDelete = async function doDelete(){ if(!d) return; if(!confirm('Delete this document?')) return; await window.documentService.deleteDocument(d.id); slToast('Deleted','success'); setTimeout(()=>history.back(),500); };
+
+  window.doDownload = function doDownload(){
+    const url = fileUrl(d);
+    if(d && url){
+      const a=document.createElement('a');
+      a.href=url;
+      a.download=d.fileName || d.filename || d.title || 'document';
+      a.click();
+    }
+  };
+  window.doDelete = async function doDelete(){
+    if(!d) return;
+    if(!confirm('Delete this document?')) return;
+    await window.documentService.deleteDocument(d.id, d.category || category);
+    slToast('Deleted','success');
+    setTimeout(()=>history.back(),500);
+  };
+
+  loadDocument().catch((error) => {
+    slToast(error.message || 'Unable to open document', 'error');
+  });
 </script>
 </body></html>

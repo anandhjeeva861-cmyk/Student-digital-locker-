@@ -174,7 +174,7 @@
             const user = await window.authService.currentUser();
             if (!user) return;
             const docs = await window.documentService.getDocuments(user.uid, category);
-            const doc = docs.find(d => d.id === id);
+            const doc = docs.find(d => String(d.id) === String(id));
             if (!doc) return;
 
             const modal = new bootstrap.Modal(document.getElementById('previewModal'));
@@ -182,16 +182,23 @@
             const previewBody = document.getElementById('previewBody');
             previewBody.replaceChildren();
             
-            if ((doc.fileType || '').startsWith('image/')) {
+            const url = doc.fileUrl || doc.dataUrl || '';
+            const type = doc.fileType || doc.type || '';
+
+            if (!url) {
+                previewBody.innerHTML = '<div class="empty-state">Preview is not available for this document.</div>';
+            } else if (type.startsWith('image/')) {
                 const image = document.createElement('img');
-                image.src = doc.fileUrl;
+                image.src = url;
                 image.className = 'img-fluid rounded';
                 previewBody.appendChild(image);
-            } else {
+            } else if (type === 'application/pdf') {
                 const frame = document.createElement('iframe');
-                frame.src = doc.fileUrl;
+                frame.src = url;
                 frame.style.cssText = 'width:100%;height:70vh;border:0';
                 previewBody.appendChild(frame);
+            } else {
+                previewBody.innerHTML = '<div class="empty-state">Preview is not supported for this file type.</div>';
             }
             modal.show();
         };

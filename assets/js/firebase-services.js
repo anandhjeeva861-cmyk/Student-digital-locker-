@@ -20,6 +20,13 @@ const getCollectionName = (category) => {
   }
 };
 
+const DOCUMENT_CATEGORIES = [
+  'Online Certificates',
+  'Offline Certificates',
+  'Academic Certificates',
+  'Personal Documents',
+];
+
 const buildGeneratedId = (prefix, uid = '') => {
   const uniquePart = uid ? uid.slice(0, 8).toUpperCase() : Math.random().toString(36).slice(2, 10).toUpperCase();
   return `${prefix}-${uniquePart}`;
@@ -235,6 +242,20 @@ const firebaseServices = {
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
 
+  getDocumentById: async (docId, options = {}) => {
+    firebaseServices._assertReady();
+    const categories = options.category ? [options.category] : DOCUMENT_CATEGORIES;
+    for (const category of categories) {
+      const collectionName = getCollectionName(category);
+      const documentSnapshot = await getDoc(doc(db, collectionName, docId));
+      if (!documentSnapshot.exists()) continue;
+      const data = documentSnapshot.data();
+      if (options.uid && String(data.studentUid) !== String(options.uid)) return null;
+      return { id: documentSnapshot.id, collectionName, category, ...data };
+    }
+    return null;
+  },
+
   updateDocument: async (docId, category, data) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
@@ -303,7 +324,7 @@ const firebaseServices = {
 
   getAllDocumentsForStudent: async (uid) => {
     firebaseServices._assertReady();
-    const categories = ['Online Certificates', 'Offline Certificates', 'Academic Certificates', 'Personal Documents'];
+    const categories = DOCUMENT_CATEGORIES;
     const allDocuments = {};
     for (const category of categories) {
       const collectionName = getCollectionName(category);
@@ -316,7 +337,7 @@ const firebaseServices = {
 
   getStudentDocuments: async (uid) => {
     firebaseServices._assertReady();
-    const categories = ['Online Certificates', 'Offline Certificates', 'Academic Certificates', 'Personal Documents'];
+    const categories = DOCUMENT_CATEGORIES;
     const allDocuments = [];
     for (const category of categories) {
       const collectionName = getCollectionName(category);
@@ -342,7 +363,7 @@ const firebaseServices = {
 
   getDashboardStats: async (uid = auth.currentUser?.uid) => {
     firebaseServices._assertReady();
-    const categories = ['Online Certificates', 'Offline Certificates', 'Academic Certificates', 'Personal Documents'];
+    const categories = DOCUMENT_CATEGORIES;
     const counts = {
       totalDocuments: 0,
       personalCount: 0,
@@ -375,7 +396,7 @@ const firebaseServices = {
 
   getDocumentTotals: async () => {
     firebaseServices._assertReady();
-    const categories = ['Online Certificates', 'Offline Certificates', 'Academic Certificates', 'Personal Documents'];
+    const categories = DOCUMENT_CATEGORIES;
     let totalDocuments = 0;
     for (const category of categories) {
       const docsSnapshot = await getCountFromServer(collection(db, getCollectionName(category)));

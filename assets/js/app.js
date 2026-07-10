@@ -90,7 +90,6 @@
     if (!button) return;
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     window.slSetTheme(next);
-    window.slToast(`Theme switched to ${next} mode`, 'info');
   });
 
   window.getStudents = function(){
@@ -399,6 +398,26 @@
 
   window.documentService = {
     getAllDocuments: () => readJson('sl_docs', []),
+
+    getDocumentById: async (id, options = {}) => {
+      const { uid = '', category = '' } = options;
+      const localMatch = window.documentService.getAllDocuments()
+        .find((doc) => String(doc.id) === String(id));
+      if (localMatch) return localMatch;
+
+      if (window.firebaseServices?.getDocumentById && !window.firebaseInitError) {
+        try {
+          return await window.firebaseServices.getDocumentById(id, { uid, category });
+        } catch {}
+      }
+
+      if (uid) {
+        const docs = await window.documentService.getStudentDocuments(uid);
+        return docs.find((doc) => String(doc.id) === String(id)) || null;
+      }
+
+      return null;
+    },
 
     getDocuments: async (uid, category) => {
       if (window.firebaseServices?.getDocuments && category && !window.firebaseInitError) {
