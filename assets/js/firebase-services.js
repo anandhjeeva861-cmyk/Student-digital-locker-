@@ -41,6 +41,55 @@ const validatePassword = (password = '') => {
   }
 };
 
+const getActiveTeacherProfile = async () => {
+  firebaseServices._assertReady();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in as a teacher.');
+  const teacherDoc = await getDoc(doc(db, "teachers", user.uid));
+  if (!teacherDoc.exists() || teacherDoc.data().role !== 'teacher') {
+    throw new Error('Teacher profile not found.');
+  }
+  const profile = { id: teacherDoc.id, ...teacherDoc.data() };
+  if (!profile.department) throw new Error('Teacher department is not assigned.');
+  return profile;
+};
+
+const getActiveStudentProfile = async () => {
+  firebaseServices._assertReady();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in as a student.');
+  const studentDoc = await getDoc(doc(db, "users", user.uid));
+  if (!studentDoc.exists() || studentDoc.data().role !== 'student') {
+    throw new Error('Student profile not found.');
+  }
+  const profile = { id: studentDoc.id, ...studentDoc.data() };
+  if (!profile.department) throw new Error('Student department is not assigned.');
+  return profile;
+};
+
+const getStudentUid = (student, fallbackId = '') => student?.uid || fallbackId;
+
+const assertTeacherCanAccessStudent = async (student, teacherProfile = null) => {
+  const teacher = teacherProfile || await getActiveTeacherProfile();
+  if (!student || student.department !== teacher.department) {
+    throw new Error('Access denied. This student belongs to another department.');
+  }
+  return teacher;
+};
+
+const getCurrentRole = async () => {
+  if (!auth.currentUser) return null;
+  return firebaseServices.getUserRole(auth.currentUser.uid);
+};
+
+const assertTeacherCanAccessDocumentData = async (documentData, teacherProfile = null) => {
+  const teacher = teacherProfile || await getActiveTeacherProfile();
+  if (!documentData || documentData.department !== teacher.department) {
+    throw new Error('Access denied. This document belongs to another department.');
+  }
+  return teacher;
+};
+
 const firebaseServices = {
   _assertReady: () => {
     if (!auth || !db) {
@@ -50,7 +99,8 @@ const firebaseServices = {
   },
 
   _assertDepartment: (department) => {
-    if (VALID_DEPARTMENTS.length && department && !VALID_DEPARTMENTS.includes(department)) {
+    if (!department) throw new Error('Please select a department.');
+    if (VALID_DEPARTMENTS.length && !VALID_DEPARTMENTS.includes(department)) {
       throw new Error('Please select a valid department.');
     }
   },
@@ -70,9 +120,18 @@ const firebaseServices = {
     if (!email || !password || !fullName || !department || !year || !mobile || !registerNumber) {
       throw new Error('Please complete all required student registration fields.');
     }
-    const duplicateRegisterQuery = query(collection(db, "users"), where("registerNumber", "==", registerNumber));
-    const registerSnapshot = await getDocs(duplicateRegisterQuery);
-    if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
+    const duplicateRegisterQuery = query(
+      collection(db, "users"),
+      where("registerNumber", "==", registerNumber),
+      where("department", "==", studentData.department)
+    );
+    try {
+      const registerSnapshot = await getDocs(duplicateRegisterQuery);
+      if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
+    } catch (error) {
+      if (error.message === 'This register number is already registered.') throw error;
+      console.warn('[firebase-services] Register number pre-check skipped by Firestore rules.', error);
+    }
     let userCredential;
     try {
       userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -224,6 +283,13 @@ const firebaseServices = {
     if (!docData.studentUid) throw new Error('Please sign in before uploading documents.');
     if (!docData.title?.trim()) throw new Error('Please enter a document title.');
     if (!docData.fileUrl || !docData.fileName || !docData.fileType) throw new Error('Please select a valid document file.');
+    const role = await getCurrentRole();
+    if (role === 'teacher') {
+      await assertTeacherCanAccessDocumentData(docData);
+    } else if (auth.currentUser && String(docData.studentUid) !== String(auth.currentUser.uid)) {
+      throw new Error('You can upload documents only to your own profile.');
+    }
+    firebaseServices._assertDepartment(docData.department);
     const collectionName = getCollectionName(docData.category);
     await addDoc(collection(db, collectionName), {
       ...docData,
@@ -237,8 +303,20 @@ const firebaseServices = {
   getDocuments: async (uid, category) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
-    const q = query(collection(db, collectionName), where("studentUid", "==", uid));
-    const querySnapshot = await getDocs(q);
+    const role = await getCurrentRole();
+    let docsQuery = query(collection(db, collectionName), where("studentUid", "==", uid));
+    if (role === 'teacher') {
+      const teacher = await getActiveTeacherProfile();
+      const student = await firebaseServices.getStudentById(uid);
+      await assertTeacherCanAccessStudent(student, teacher);
+      docsQuery = query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", teacher.department));
+    } else if (auth.currentUser && String(uid) !== String(auth.currentUser.uid)) {
+      throw new Error('Access denied. You can view only your own documents.');
+    } else if (auth.currentUser) {
+      const student = await getActiveStudentProfile();
+      docsQuery = query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", student.department));
+    }
+    const querySnapshot = await getDocs(docsQuery);
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
 
@@ -251,6 +329,12 @@ const firebaseServices = {
       if (!documentSnapshot.exists()) continue;
       const data = documentSnapshot.data();
       if (options.uid && String(data.studentUid) !== String(options.uid)) return null;
+      const role = await getCurrentRole();
+      if (role === 'teacher') {
+        await assertTeacherCanAccessDocumentData(data);
+      } else if (auth.currentUser && String(data.studentUid) !== String(auth.currentUser.uid)) {
+        return null;
+      }
       return { id: documentSnapshot.id, collectionName, category, ...data };
     }
     return null;
@@ -259,21 +343,48 @@ const firebaseServices = {
   updateDocument: async (docId, category, data) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
+    const currentSnapshot = await getDoc(doc(db, collectionName, docId));
+    if (!currentSnapshot.exists()) throw new Error('Document not found.');
+    const currentData = currentSnapshot.data();
+    const role = await getCurrentRole();
+    if (role === 'teacher') {
+      await assertTeacherCanAccessDocumentData(currentData);
+      if (data.department && data.department !== currentData.department) {
+        throw new Error('Document department cannot be changed.');
+      }
+    } else if (auth.currentUser && String(currentData.studentUid) !== String(auth.currentUser.uid)) {
+      throw new Error('Access denied. You can update only your own documents.');
+    }
     await updateDoc(doc(db, collectionName, docId), { ...data, updatedAt: serverTimestamp() });
   },
 
   deleteDocument: async (docId, category) => {
     firebaseServices._assertReady();
     const collectionName = getCollectionName(category);
+    const currentSnapshot = await getDoc(doc(db, collectionName, docId));
+    if (!currentSnapshot.exists()) return;
+    const currentData = currentSnapshot.data();
+    const role = await getCurrentRole();
+    if (role === 'teacher') {
+      await assertTeacherCanAccessDocumentData(currentData);
+    } else if (auth.currentUser && String(currentData.studentUid) !== String(auth.currentUser.uid)) {
+      throw new Error('Access denied. You can delete only your own documents.');
+    }
     await deleteDoc(doc(db, collectionName, docId));
   },
 
   searchStudents: async (searchParams) => {
     firebaseServices._assertReady();
-    let q = query(collection(db, "users"));
+    let scopedDepartment = searchParams.department || '';
+    if (auth.currentUser && await firebaseServices.getUserRole(auth.currentUser.uid) === 'teacher') {
+      const teacher = await getActiveTeacherProfile();
+      scopedDepartment = teacher.department;
+    }
+    let q = scopedDepartment
+      ? query(collection(db, "users"), where("department", "==", scopedDepartment))
+      : query(collection(db, "users"));
     if (searchParams.registerNumber) q = query(q, where("registerNumber", "==", searchParams.registerNumber));
     if (searchParams.name) q = query(q, where("fullName", ">=", searchParams.name), where("fullName", "<=", searchParams.name + '\uf8ff'));
-    if (searchParams.department) q = query(q, where("department", "==", searchParams.department));
     if (searchParams.year) q = query(q, where("year", "==", searchParams.year));
     const querySnapshot = await getDocs(q);
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -281,28 +392,51 @@ const firebaseServices = {
 
   listStudents: async () => {
     firebaseServices._assertReady();
-    const querySnapshot = await getDocs(collection(db, "users"));
+    let studentsQuery = query(collection(db, "users"));
+    if (auth.currentUser && await firebaseServices.getUserRole(auth.currentUser.uid) === 'teacher') {
+      const teacher = await getActiveTeacherProfile();
+      studentsQuery = query(collection(db, "users"), where("department", "==", teacher.department));
+    }
+    const querySnapshot = await getDocs(studentsQuery);
     return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
 
   getStudentById: async (studentId) => {
     firebaseServices._assertReady();
     const studentDoc = await getDoc(doc(db, "users", studentId));
-    return studentDoc.exists() ? { id: studentDoc.id, ...studentDoc.data() } : null;
+    if (!studentDoc.exists()) return null;
+    const student = { id: studentDoc.id, ...studentDoc.data() };
+    if (await getCurrentRole() === 'teacher') await assertTeacherCanAccessStudent(student);
+    return student;
   },
 
   addStudentProfile: async (studentData) => {
     firebaseServices._assertReady();
+    if (auth.currentUser && await firebaseServices.getUserRole(auth.currentUser.uid) === 'teacher') {
+      const teacher = await getActiveTeacherProfile();
+      if (studentData.department && studentData.department !== teacher.department) {
+        throw new Error('You can add students only to your assigned department.');
+      }
+      studentData.department = teacher.department;
+    }
     firebaseServices._assertDepartment(studentData.department);
     firebaseServices._assertYear(studentData.year);
     const registerNumber = studentData.registerNumber?.trim();
     const studentId = studentData.studentId?.trim();
     if (!registerNumber) throw new Error('Please enter a register number.');
-    const duplicateRegisterQuery = query(collection(db, "users"), where("registerNumber", "==", registerNumber));
+    const duplicateRegisterQuery = query(
+      collection(db, "users"),
+      where("registerNumber", "==", registerNumber),
+      where("department", "==", studentData.department)
+    );
     const registerSnapshot = await getDocs(duplicateRegisterQuery);
     if (!registerSnapshot.empty) throw new Error('This register number is already registered.');
     if (studentId) {
-      const duplicateStudentIdQuery = query(collection(db, "users"), where("studentId", "==", studentId));
+      const duplicateStudentIdQuery = query(
+        collection(db, "users"),
+        where("studentId", "==", studentId),
+        where("department", "==", studentData.department)
+      );
       const studentIdSnapshot = await getDocs(duplicateStudentIdQuery);
       if (!studentIdSnapshot.empty) throw new Error('This Student ID is already registered.');
     }
@@ -324,11 +458,26 @@ const firebaseServices = {
 
   getAllDocumentsForStudent: async (uid) => {
     firebaseServices._assertReady();
+    let teacher = null;
+    let studentProfile = null;
+    const role = await getCurrentRole();
+    if (role === 'teacher') {
+      const student = await firebaseServices.getStudentById(uid);
+      teacher = await assertTeacherCanAccessStudent(student);
+    } else if (auth.currentUser && String(uid) === String(auth.currentUser.uid)) {
+      studentProfile = await getActiveStudentProfile();
+    } else if (auth.currentUser) {
+      throw new Error('Access denied. You can view only your own documents.');
+    }
     const categories = DOCUMENT_CATEGORIES;
     const allDocuments = {};
     for (const category of categories) {
       const collectionName = getCollectionName(category);
-      const q = query(collection(db, collectionName), where("studentUid", "==", uid));
+      const q = teacher
+        ? query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", teacher.department))
+        : studentProfile
+          ? query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", studentProfile.department))
+        : query(collection(db, collectionName), where("studentUid", "==", uid));
       const querySnapshot = await getDocs(q);
       allDocuments[collectionName] = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     }
@@ -337,11 +486,26 @@ const firebaseServices = {
 
   getStudentDocuments: async (uid) => {
     firebaseServices._assertReady();
+    let teacher = null;
+    let studentProfile = null;
+    const role = await getCurrentRole();
+    if (role === 'teacher') {
+      const student = await firebaseServices.getStudentById(uid);
+      teacher = await assertTeacherCanAccessStudent(student);
+    } else if (auth.currentUser && String(uid) === String(auth.currentUser.uid)) {
+      studentProfile = await getActiveStudentProfile();
+    } else if (auth.currentUser) {
+      throw new Error('Access denied. You can view only your own documents.');
+    }
     const categories = DOCUMENT_CATEGORIES;
     const allDocuments = [];
     for (const category of categories) {
       const collectionName = getCollectionName(category);
-      const q = query(collection(db, collectionName), where("studentUid", "==", uid));
+      const q = teacher
+        ? query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", teacher.department))
+        : studentProfile
+          ? query(collection(db, collectionName), where("studentUid", "==", uid), where("department", "==", studentProfile.department))
+        : query(collection(db, collectionName), where("studentUid", "==", uid));
       const querySnapshot = await getDocs(q);
       querySnapshot.docs.forEach((documentSnapshot) => {
         allDocuments.push({ id: documentSnapshot.id, collectionName, category, ...documentSnapshot.data() });
@@ -353,6 +517,9 @@ const firebaseServices = {
   deleteStudent: async (studentId) => {
     firebaseServices._assertReady();
     const student = await firebaseServices.getStudentById(studentId);
+    if (auth.currentUser && await firebaseServices.getUserRole(auth.currentUser.uid) === 'teacher') {
+      await assertTeacherCanAccessStudent(student);
+    }
     const uid = student?.uid || studentId;
     const documents = await firebaseServices.getStudentDocuments(uid);
     for (const documentRecord of documents) {
@@ -364,6 +531,9 @@ const firebaseServices = {
   getDashboardStats: async (uid = auth.currentUser?.uid) => {
     firebaseServices._assertReady();
     const categories = DOCUMENT_CATEGORIES;
+    const profile = uid && auth.currentUser && String(uid) === String(auth.currentUser.uid)
+      ? await getActiveStudentProfile()
+      : null;
     const counts = {
       totalDocuments: 0,
       personalCount: 0,
@@ -379,7 +549,9 @@ const firebaseServices = {
     };
     for (const category of categories) {
       const docsQuery = uid
-        ? query(collection(db, getCollectionName(category)), where("studentUid", "==", uid))
+        ? profile
+          ? query(collection(db, getCollectionName(category)), where("studentUid", "==", uid), where("department", "==", profile.department))
+          : query(collection(db, getCollectionName(category)), where("studentUid", "==", uid))
         : query(collection(db, getCollectionName(category)));
       const docsSnapshot = await getCountFromServer(docsQuery);
       const count = docsSnapshot.data().count;
@@ -391,7 +563,33 @@ const firebaseServices = {
 
   getTeacherDashboardStats: async () => {
     firebaseServices._assertReady();
-    return {};
+    const teacher = await getActiveTeacherProfile();
+    const studentSnapshot = await getCountFromServer(query(collection(db, "users"), where("department", "==", teacher.department)));
+    const categories = DOCUMENT_CATEGORIES;
+    const counts = {
+      department: teacher.department,
+      totalStudents: studentSnapshot.data().count,
+      totalDocuments: 0,
+      personalCount: 0,
+      onlineCount: 0,
+      offlineCount: 0,
+      academicCount: 0,
+    };
+    const keyByCategory = {
+      'Personal Documents': 'personalCount',
+      'Online Certificates': 'onlineCount',
+      'Offline Certificates': 'offlineCount',
+      'Academic Certificates': 'academicCount',
+    };
+    for (const category of categories) {
+      const docsSnapshot = await getCountFromServer(
+        query(collection(db, getCollectionName(category)), where("department", "==", teacher.department))
+      );
+      const count = docsSnapshot.data().count;
+      counts[keyByCategory[category]] = count;
+      counts.totalDocuments += count;
+    }
+    return counts;
   },
 
   getDocumentTotals: async () => {

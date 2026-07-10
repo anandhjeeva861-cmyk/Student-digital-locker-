@@ -44,14 +44,30 @@
 <script type="module" src="assets/js/app.js"></script><script type="module" src="assets/js/layout.js"></script><script type="module" src="assets/js/dashboard.js"></script><script type="module" src="assets/js/validation.js"></script>
 <script type="module">
   const f = document.getElementById('addStudentForm');
+  const departmentSelect = f.elements.dept;
+  let teacherDepartment = '';
+
+  async function lockDepartmentField() {
+    try {
+      teacherDepartment = await window.userService.getTeacherDepartment();
+      departmentSelect.innerHTML = `<option value="${escapeHtml(teacherDepartment)}">${escapeHtml(teacherDepartment)}</option>`;
+      departmentSelect.value = teacherDepartment;
+      departmentSelect.disabled = true;
+    } catch (error) {
+      slToast(error.message || 'Teacher department is not assigned', 'error');
+    }
+  }
+
   async function saveStudent(){
     const d = Object.fromEntries(new FormData(f).entries());
+    const department = teacherDepartment || departmentSelect.value;
     if(!d.name || !d.reg || !d.year || !window.isEmail(d.email)) return slToast('Please complete all fields correctly','error');
+    if(!department) return slToast('Teacher department is not assigned','error');
     try {
       await window.userService.addStudent({
         fullName: d.name,
         registerNumber: d.reg,
-        department: d.dept,
+        department,
         year: d.year,
         studentId: d.studentId,
         email: d.email,
@@ -64,5 +80,6 @@
     }
   }
   f.addEventListener('submit', e=>{ e.preventDefault(); saveStudent(); });
+  lockDepartmentField();
 </script>
 </body></html>

@@ -66,6 +66,10 @@
       slToast('Please enter a valid email address', 'error');
       return;
     }
+    if (!data.department) {
+      slToast('Please select a department', 'error');
+      return;
+    }
     try {
       await window.authService.registerTeacher({
         fullName: data.fullName,

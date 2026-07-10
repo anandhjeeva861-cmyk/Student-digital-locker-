@@ -16,6 +16,10 @@
       const data = role === 'teacher'
         ? await window.teacherService.getDashboardStats()
         : await window.documentService.getStats();
+      if (role === 'teacher') {
+        const department = data.department || profile?.department || '-';
+        document.querySelectorAll('[data-teacher-department]').forEach(el => { el.textContent = department; });
+      }
       stats = {
         totalDocuments: data.totalDocuments || 0,
         personalCount: data.personalCount ?? 0,

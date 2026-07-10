@@ -63,6 +63,18 @@
     return window.userService.listStudents();
   }
 
+  async function lockDepartmentFilter() {
+    const deptSelect = document.getElementById('fDept');
+    try {
+      const department = await window.userService.getTeacherDepartment();
+      deptSelect.innerHTML = `<option value="${escapeHtml(department)}">${escapeHtml(department)}</option>`;
+      deptSelect.value = department;
+      deptSelect.disabled = true;
+    } catch (error) {
+      slToast(error.message || 'Teacher department is not assigned', 'error');
+    }
+  }
+
   async function renderResults(){
     const q = document.getElementById('q').value.toLowerCase();
     const dept = document.getElementById('fDept').value;
@@ -181,6 +193,6 @@
     const button = event.target.closest('[data-preview-doc]');
     if (button) previewDocument(button.getAttribute('data-preview-doc'));
   });
-  renderResults();
+  lockDepartmentFilter().then(renderResults);
 </script>
 </body></html>

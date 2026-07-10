@@ -192,6 +192,62 @@
     if (!window.SL_YEARS.includes(year)) throw new Error('Please select a valid year.');
   };
 
+  const getDepartment = (record = {}) => record.department || record.dept || '';
+
+  const assertValidDepartment = (department) => {
+    if (!department) throw new Error('Please select a department.');
+    if (window.SL_DEPARTMENTS?.length && !window.SL_DEPARTMENTS.includes(department)) {
+      throw new Error('Please select a valid department.');
+    }
+  };
+
+  const currentTeacherProfile = async () => {
+    if (localStorage.getItem('sl_role') !== 'teacher') return null;
+    return window.userService?.getCurrentProfile
+      ? window.userService.getCurrentProfile('teacher')
+      : readJson('sl_profile', null);
+  };
+
+  const requireTeacherDepartment = async () => {
+    const profile = await currentTeacherProfile();
+    const department = getDepartment(profile || {});
+    if (!department) throw new Error('Teacher department is not assigned.');
+    return department;
+  };
+
+  const canTeacherAccessStudent = async (student) => {
+    if (localStorage.getItem('sl_role') !== 'teacher') return true;
+    const department = await requireTeacherDepartment();
+    return getDepartment(student) === department;
+  };
+
+  const assertTeacherCanAccessStudent = async (student) => {
+    if (!(await canTeacherAccessStudent(student))) {
+      throw new Error('Access denied. This student belongs to another department.');
+    }
+  };
+
+  const findLocalStudent = async (studentId) => {
+    const students = await window.userService.listStudents();
+    return students.find((item) => String(item.uid || item.id) === String(studentId)) || null;
+  };
+
+  const canTeacherAccessDocument = async (documentRecord) => {
+    if (localStorage.getItem('sl_role') !== 'teacher') return true;
+    const teacherDepartment = await requireTeacherDepartment();
+    const documentDepartment = getDepartment(documentRecord);
+    if (documentDepartment) return documentDepartment === teacherDepartment;
+    if (!documentRecord?.studentUid) return false;
+    const student = await findLocalStudent(documentRecord.studentUid);
+    return getDepartment(student || {}) === teacherDepartment;
+  };
+
+  const assertTeacherCanAccessDocument = async (documentRecord) => {
+    if (!(await canTeacherAccessDocument(documentRecord))) {
+      throw new Error('Access denied. This document belongs to another department.');
+    }
+  };
+
   window.authService = {
     registerStudent: async (studentData) => {
       if (window.firebaseServices?.registerStudent && !window.firebaseInitError) {
@@ -203,6 +259,7 @@
       const registerNumber = String(studentData.registerNumber || '').trim();
       if (!registerNumber) throw new Error('Register number is required.');
       if (isRegisterNumberTaken(registerNumber)) throw new Error('This register number is already registered.');
+      assertValidDepartment(studentData.department);
       assertValidYear(studentData.year);
       const uid = `student-${Date.now()}`;
       const profile = normalizeProfile('student', {
@@ -229,6 +286,7 @@
       }
       const email = String(teacherData.email || '').trim().toLowerCase();
       if (findLocalAccount(email, 'teacher')) throw new Error('This email address is already registered.');
+      assertValidDepartment(teacherData.department);
       const uid = `teacher-${Date.now()}`;
       const profile = normalizeProfile('teacher', {
         uid,
@@ -321,6 +379,14 @@
     },
 
     addStudent: async (studentData) => {
+      if (localStorage.getItem('sl_role') === 'teacher') {
+        const teacherDepartment = await requireTeacherDepartment();
+        if (studentData.department && studentData.department !== teacherDepartment) {
+          throw new Error('You can add students only to your assigned department.');
+        }
+        studentData.department = teacherDepartment;
+      }
+      assertValidDepartment(studentData.department);
       if (window.firebaseServices?.addStudentProfile && !window.firebaseInitError) {
         return window.firebaseServices.addStudentProfile(studentData);
       }
@@ -359,14 +425,23 @@
         .map((account) => account.profile);
       const records = window.getStudents();
       const byId = new Map([...records, ...accountStudents].map((student) => [String(student.uid || student.id), student]));
-      return Array.from(byId.values());
+      const students = Array.from(byId.values());
+      if (localStorage.getItem('sl_role') !== 'teacher') return students;
+      const department = await requireTeacherDepartment();
+      return students.filter((student) => getDepartment(student) === department);
     },
+
+    getTeacherDepartment: async () => requireTeacherDepartment(),
+
+    canAccessStudent: async (student) => canTeacherAccessStudent(student),
 
     deleteStudent: async (studentId) => {
       if (window.firebaseServices?.deleteStudent && !window.firebaseInitError) {
         await window.firebaseServices.deleteStudent(studentId);
         return;
       }
+      const student = window.getStudents().find((item) => String(item.uid || item.id) === String(studentId));
+      if (student) await assertTeacherCanAccessStudent(student);
       const students = window.getStudents().filter((student) => String(student.uid || student.id) !== String(studentId));
       window.saveStudents(students);
 
@@ -385,7 +460,20 @@
       if (window.firebaseServices?.getTeacherDashboardStats && !window.firebaseInitError) {
         return window.firebaseServices.getTeacherDashboardStats();
       }
-      return {};
+      const department = await requireTeacherDepartment();
+      const students = await window.userService.listStudents();
+      const studentIds = new Set(students.map((student) => String(student.uid || student.id)));
+      const docs = window.documentService.getAllDocuments()
+        .filter((doc) => studentIds.has(String(doc.studentUid)) || getDepartment(doc) === department);
+      return {
+        department,
+        totalStudents: students.length,
+        totalDocuments: docs.length,
+        personalCount: docs.filter((doc) => doc.category === 'Personal Documents').length,
+        onlineCount: docs.filter((doc) => doc.category === 'Online Certificates').length,
+        offlineCount: docs.filter((doc) => doc.category === 'Offline Certificates').length,
+        academicCount: docs.filter((doc) => doc.category === 'Academic Certificates').length,
+      };
     },
   };
 
@@ -403,7 +491,10 @@
       const { uid = '', category = '' } = options;
       const localMatch = window.documentService.getAllDocuments()
         .find((doc) => String(doc.id) === String(id));
-      if (localMatch) return localMatch;
+      if (localMatch) {
+        if (localStorage.getItem('sl_role') === 'teacher') await assertTeacherCanAccessDocument(localMatch);
+        return localMatch;
+      }
 
       if (window.firebaseServices?.getDocumentById && !window.firebaseInitError) {
         try {
@@ -424,14 +515,24 @@
         try { return await window.firebaseServices.getDocuments(uid, category); } catch {}
       }
       const docs = window.documentService.getAllDocuments();
-      return docs.filter((doc) => (!uid || doc.studentUid === uid) && (!category || doc.category === category));
+      let filtered = docs.filter((doc) => (!uid || doc.studentUid === uid) && (!category || doc.category === category));
+      if (localStorage.getItem('sl_role') === 'teacher') {
+        const department = await requireTeacherDepartment();
+        filtered = filtered.filter((doc) => getDepartment(doc) === department);
+      }
+      return filtered;
     },
 
     getStudentDocuments: async (uid) => {
       if (window.firebaseServices?.getStudentDocuments && !window.firebaseInitError) {
         try { return await window.firebaseServices.getStudentDocuments(uid); } catch {}
       }
-      return window.documentService.getAllDocuments().filter((doc) => String(doc.studentUid) === String(uid));
+      let docs = window.documentService.getAllDocuments().filter((doc) => String(doc.studentUid) === String(uid));
+      if (localStorage.getItem('sl_role') === 'teacher') {
+        const department = await requireTeacherDepartment();
+        docs = docs.filter((doc) => getDepartment(doc) === department);
+      }
+      return docs;
     },
 
     uploadDocument: async ({ file, title, description = '', category }) => {
@@ -474,6 +575,7 @@
 
     deleteDocument: async (id, category = '') => {
       const record = window.documentService.getAllDocuments().find((doc) => String(doc.id) === String(id));
+      if (record) await assertTeacherCanAccessDocument(record);
       const documentCategory = category || record?.category;
       if (window.firebaseServices?.deleteDocument && documentCategory && !window.firebaseInitError) {
         await window.firebaseServices.deleteDocument(id, documentCategory);
